@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { LogOut, Mail, ShieldCheck, X } from 'lucide-react';
+import { Inbox, LogOut, Mail, ShieldCheck, Users, X } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
 import { useLearningProgress } from '../context/LearningProgressContext';
 import { useUserSession } from '../context/UserSessionContext';
@@ -21,6 +21,7 @@ export function UserProfileMenu() {
     isVisitorAdminEmail,
     signInAdmin,
     signOutAdmin,
+    openAdminModal,
   } = useUserSession();
   const { adminStats, jknStats, k3Stats } = useLearningProgress();
   const [isOpen, setIsOpen] = useState(false);
@@ -226,6 +227,33 @@ export function UserProfileMenu() {
                     {t.profile.adminAuthError}
                   </p>
                 )}
+              </div>
+            )}
+
+            {(isAdmin || isVisitorAdminEmail) && (
+              <div className="space-y-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsOpen(false);
+                    openAdminModal('suggestions');
+                  }}
+                  className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#EEF5FC] hover:bg-[#DCEBFA] text-xs font-extrabold text-[#1F3A70] transition-colors cursor-pointer"
+                >
+                  <Inbox className="h-3.5 w-3.5 text-[#2F5FB3]" aria-hidden="true" />
+                  <span>{t.subscribe.teamInboxButton}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsOpen(false);
+                    openAdminModal('sessions');
+                  }}
+                  className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#EEF5FC] hover:bg-[#DCEBFA] text-xs font-extrabold text-[#1F3A70] transition-colors cursor-pointer"
+                >
+                  <Users className="h-3.5 w-3.5 text-[#2F5FB3]" aria-hidden="true" />
+                  <span>{t.profile.openMonitorBtn}</span>
+                </button>
               </div>
             )}
 

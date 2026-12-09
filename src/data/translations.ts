@@ -186,6 +186,37 @@ export interface UiTranslations {
     switchGoogleBtn: string;
     permissionError: string;
     anonymousSender: string;
+    suggestionsTab: string;
+    sessionsTab: string;
+    sessionsSubtitle: string;
+  };
+  sessionsMonitor: {
+    onlineNowCount: string;
+    totalCount: string;
+    suspiciousCount: string;
+    filterAll: string;
+    filterOnline: string;
+    filterSuspicious: string;
+    searchPlaceholder: string;
+    statusOnline: string;
+    statusIdle: string;
+    statusSignedOut: string;
+    verifiedAdminTag: string;
+    flagUnverifiedAdminEmail: string;
+    flagMultiDevice: string;
+    flagNameMismatch: string;
+    flagRapidLogins: string;
+    loggedInLabel: string;
+    lastActiveLabel: string;
+    justNow: string;
+    minutesAgo: string;
+    hoursAgo: string;
+    endSessionBtn: string;
+    deleteLogBtn: string;
+    loadingSessions: string;
+    emptySessions: string;
+    permissionError: string;
+    currentDeviceTag: string;
   };
   footer: {
     description: string;
@@ -224,6 +255,7 @@ export interface UiTranslations {
     verifyAdminBtn: string;
     exitAdminBtn: string;
     adminAuthError: string;
+    openMonitorBtn: string;
   };
   mascotFallbackRole: string;
 }
@@ -428,6 +460,37 @@ export const UI_TRANSLATIONS: Record<Language, UiTranslations> = {
       switchGoogleBtn: 'Switch Google Account',
       permissionError: 'Firestore denied permission to read suggestions for this account. Try switching to an authorized Google account.',
       anonymousSender: 'Visitor (name not recorded)',
+      suggestionsTab: 'Suggestions',
+      sessionsTab: 'Active Logins',
+      sessionsSubtitle: 'Monitor who is currently signed in to Care-Toon and review suspicious login activity.',
+    },
+    sessionsMonitor: {
+      onlineNowCount: 'Online Now',
+      totalCount: 'Recorded Sessions',
+      suspiciousCount: 'Needs Attention',
+      filterAll: 'All',
+      filterOnline: 'Online',
+      filterSuspicious: 'Suspicious',
+      searchPlaceholder: 'Search name, email, or device...',
+      statusOnline: 'Online Now',
+      statusIdle: 'Idle',
+      statusSignedOut: 'Signed Out',
+      verifiedAdminTag: 'Verified Admin',
+      flagUnverifiedAdminEmail: 'Admin email entered without Google verification',
+      flagMultiDevice: 'Active on {count} devices/tabs at once',
+      flagNameMismatch: 'Different names used with this email',
+      flagRapidLogins: 'Repeated logins detected within 1 hour',
+      loggedInLabel: 'Signed in',
+      lastActiveLabel: 'Last active',
+      justNow: 'Just now',
+      minutesAgo: '{n}m ago',
+      hoursAgo: '{n}h ago',
+      endSessionBtn: 'Mark Signed Out',
+      deleteLogBtn: 'Delete Log',
+      loadingSessions: 'Loading active logins...',
+      emptySessions: 'No login sessions match this filter.',
+      permissionError: 'Firestore denied permission to view login sessions. Switch to an authorized admin Google account.',
+      currentDeviceTag: 'This device',
     },
     footer: {
       description:
@@ -467,6 +530,7 @@ export const UI_TRANSLATIONS: Record<Language, UiTranslations> = {
       verifyAdminBtn: 'Verify Admin (Google)',
       exitAdminBtn: 'Exit Admin Mode',
       adminAuthError: 'Google verification failed or account is not authorized.',
+      openMonitorBtn: 'Monitor Active Logins',
     },
     mascotFallbackRole: 'Care-Toon PMIK Officer',
   },
@@ -671,6 +735,37 @@ export const UI_TRANSLATIONS: Record<Language, UiTranslations> = {
       switchGoogleBtn: 'Ganti Akun Google',
       permissionError: 'Izin membaca data kotak masuk ditolak oleh database untuk akun ini. Silakan ganti ke akun Google tim yang berwenang.',
       anonymousSender: 'Pengunjung (nama belum tercatat)',
+      suggestionsTab: 'Kotak Saran',
+      sessionsTab: 'Pengguna Login',
+      sessionsSubtitle: 'Pantau siapa saja yang sedang login di Care-Toon dan deteksi aktivitas login mencurigakan.',
+    },
+    sessionsMonitor: {
+      onlineNowCount: 'Sedang Online',
+      totalCount: 'Total Sesi',
+      suspiciousCount: 'Mencurigakan',
+      filterAll: 'Semua',
+      filterOnline: 'Online',
+      filterSuspicious: 'Mencurigakan',
+      searchPlaceholder: 'Cari nama, email, atau perangkat...',
+      statusOnline: 'Aktif Sekarang',
+      statusIdle: 'Diam / Idle',
+      statusSignedOut: 'Sudah Keluar',
+      verifiedAdminTag: 'Admin Terverifikasi',
+      flagUnverifiedAdminEmail: 'Email admin dipakai tanpa verifikasi Google (waspada penyamaran)',
+      flagMultiDevice: 'Aktif bersamaan di {count} perangkat/tab',
+      flagNameMismatch: 'Email ini dipakai dengan lebih dari satu nama berbeda',
+      flagRapidLogins: 'Login berulang kali terdeteksi dalam 1 jam terakhir',
+      loggedInLabel: 'Masuk',
+      lastActiveLabel: 'Aktif terakhir',
+      justNow: 'Baru saja',
+      minutesAgo: '{n} mnt lalu',
+      hoursAgo: '{n} jam lalu',
+      endSessionBtn: 'Tandai Keluar',
+      deleteLogBtn: 'Hapus Log',
+      loadingSessions: 'Memuat daftar pengguna yang login...',
+      emptySessions: 'Belum ada data login pada filter ini.',
+      permissionError: 'Izin melihat daftar pengguna login ditolak. Silakan ganti ke akun Google admin (pribadi atau MedRec).',
+      currentDeviceTag: 'Perangkat ini',
     },
     footer: {
       description:
@@ -710,6 +805,7 @@ export const UI_TRANSLATIONS: Record<Language, UiTranslations> = {
       verifyAdminBtn: 'Verifikasi Admin (Google)',
       exitAdminBtn: 'Keluar Mode Admin',
       adminAuthError: 'Verifikasi Google gagal atau akun belum memiliki izin admin.',
+      openMonitorBtn: 'Pantau Pengguna Login',
     },
     mascotFallbackRole: 'Petugas PMIK Care-Toon',
   },

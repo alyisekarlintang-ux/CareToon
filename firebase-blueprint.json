@@ -161,6 +161,75 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "VisitorSession": {
+      "title": "VisitorSession",
+      "description": "Active or recent website login session recorded from the Visitor Login Gate for admin monitoring and suspicious activity detection.",
+      "type": "object",
+      "properties": {
+        "sessionId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "Unique browser session identifier matching the Firestore document ID."
+        },
+        "visitorName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Name entered by the visitor at login."
+        },
+        "visitorEmail": {
+          "type": "string",
+          "format": "email",
+          "pattern": "^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$",
+          "minLength": 3,
+          "maxLength": 254,
+          "description": "Email address entered by the visitor at login."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "signed_out"],
+          "description": "Current session lifecycle state."
+        },
+        "language": {
+          "type": "string",
+          "enum": ["id", "en"],
+          "description": "Active interface language during the session."
+        },
+        "deviceSummary": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Short device and browser label for recognizing logins."
+        },
+        "isAdminVerified": {
+          "type": "boolean",
+          "description": "True only when the session has verified admin Google authentication."
+        },
+        "loggedInAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the visitor entered the site."
+        },
+        "lastActiveAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the latest activity heartbeat or sign-out."
+        }
+      },
+      "required": [
+        "sessionId",
+        "visitorName",
+        "visitorEmail",
+        "status",
+        "language",
+        "deviceSummary",
+        "isAdminVerified",
+        "loggedInAt",
+        "lastActiveAt"
+      ]
     }
   },
   "firestore": {
@@ -175,6 +244,10 @@
     "/videoCatalog/{videoId}": {
       "schema": { "$ref": "#/entities/VideoCatalogItem" },
       "description": "Stores admin-managed playlist overrides and custom videos. Public read-only for visitors; writes strictly restricted to authorized verified admins."
+    },
+    "/visitorSessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/VisitorSession" },
+      "description": "Tracks active and recent visitor login sessions. Visitors can create and heartbeat their own active session; only verified admins can list, read, inspect, or delete records."
     }
   }
 }

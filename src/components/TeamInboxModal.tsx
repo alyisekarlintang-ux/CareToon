@@ -11,10 +11,21 @@ import {
   Timestamp,
   updateDoc,
 } from 'firebase/firestore';
-import { Check, Inbox, LogIn, LogOut, Mail, Trash2, User as UserIcon, X } from 'lucide-react';
+import {
+  Check,
+  Inbox,
+  LogIn,
+  LogOut,
+  Mail,
+  Trash2,
+  User as UserIcon,
+  Users,
+  X,
+} from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
-import { useUserSession } from '../context/UserSessionContext';
+import { AdminModalTab, useUserSession } from '../context/UserSessionContext';
 import { db, handleFirestoreError, OperationType } from '../firebase';
+import { ActiveSessionsPanel } from './ActiveSessionsPanel';
 
 interface SuggestionItem {
   id: string;
@@ -26,21 +37,22 @@ interface SuggestionItem {
   createdAt?: Timestamp | null;
 }
 
-interface TeamInboxModalProps {
-  isOpen: boolean;
-  onClose: () => void;
-}
-
-export function TeamInboxModal({ isOpen, onClose }: TeamInboxModalProps) {
+export function TeamInboxModal() {
   const { t, lang } = useLanguage();
   const {
     adminUser: user,
     adminEmail,
     isAuthReady,
     isAdmin: isAuthorizedAdmin,
+    isVisitorAdminEmail,
     signInAdmin,
     signOutAdmin,
+    adminModalTab,
+    closeAdminModal,
   } = useUserSession();
+
+  const isOpen = adminModalTab !== null && (isAuthorizedAdmin || isVisitorAdminEmail);
+  const [activeTab, setActiveTab] = useState<AdminModalTab>(adminModalTab ?? 'suggestions');
   const [authErrorMsg, setAuthErrorMsg] = useState('');
   const [inboxPermissionError, setInboxPermissionError] = useState(false);
   const [suggestions, setSuggestions] = useState<SuggestionItem[]>([]);
@@ -49,16 +61,22 @@ export function TeamInboxModal({ isOpen, onClose }: TeamInboxModalProps) {
   const [busyId, setBusyId] = useState<string | null>(null);
 
   useEffect(() => {
+    if (adminModalTab) {
+      setActiveTab(adminModalTab);
+    }
+  }, [adminModalTab]);
+
+  useEffect(() => {
     if (!isOpen) return;
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose();
+      if (event.key === 'Escape') closeAdminModal();
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, onClose]);
+  }, [isOpen, closeAdminModal]);
 
   useEffect(() => {
-    if (!isOpen || !isAuthReady || !isAuthorizedAdmin) {
+    if (!isOpen || activeTab !== 'suggestions' || !isAuthReady || !isAuthorizedAdmin) {
       setSuggestions([]);
       setIsLoading(false);
       return;
@@ -103,7 +121,7 @@ export function TeamInboxModal({ isOpen, onClose }: TeamInboxModalProps) {
     );
 
     return () => unsubscribe();
-  }, [isOpen, isAuthReady, isAuthorizedAdmin]);
+  }, [isOpen, activeTab, isAuthReady, isAuthorizedAdmin]);
 
   if (!isOpen) return null;
 
@@ -177,44 +195,90 @@ export function TeamInboxModal({ isOpen, onClose }: TeamInboxModalProps) {
       aria-modal="true"
       aria-labelledby="team-inbox-title"
       onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
+        if (e.target === e.currentTarget) closeAdminModal();
       }}
     >
       <div className="w-full max-w-2xl max-h-[88vh] flex flex-col rounded-3xl bg-[#F7FAFD] border border-[#C6DCF5] shadow-2xl overflow-hidden text-[#1F3A70]">
         {/* Header */}
-        <div className="flex items-start justify-between gap-4 px-6 py-5 bg-[#1F3A70] text-white">
-          <div className="flex items-start gap-3">
-            <div className="h-10 w-10 rounded-xl bg-[#FFC93C] text-[#1F3A70] flex items-center justify-center shrink-0">
-              <Inbox className="h-5 w-5" aria-hidden="true" />
+        <div className="px-6 pt-5 pb-4 bg-[#1F3A70] text-white space-y-4">
+          <div className="flex items-start justify-between gap-4">
+            <div className="flex items-start gap-3">
+              <div className="h-10 w-10 rounded-xl bg-[#FFC93C] text-[#1F3A70] flex items-center justify-center shrink-0">
+                {activeTab === 'sessions' ? (
+                  <Users className="h-5 w-5" aria-hidden="true" />
+                ) : (
+                  <Inbox className="h-5 w-5" aria-hidden="true" />
+                )}
+              </div>
+              <div>
+                <h2 id="team-inbox-title" className="font-display text-lg sm:text-xl font-extrabold">
+                  {activeTab === 'sessions' ? t.inbox.sessionsTab : t.inbox.title}
+                </h2>
+                <p className="text-xs sm:text-sm text-[#DCEBFA] mt-0.5">
+                  {activeTab === 'sessions' ? t.inbox.sessionsSubtitle : t.inbox.subtitle}
+                </p>
+              </div>
             </div>
-            <div>
-              <h2 id="team-inbox-title" className="font-display text-lg sm:text-xl font-extrabold">
-                {t.inbox.title}
-              </h2>
-              <p className="text-xs sm:text-sm text-[#DCEBFA] mt-0.5">{t.inbox.subtitle}</p>
+
+            <div className="flex items-center gap-2 shrink-0">
+              {user && (
+                <button
+                  type="button"
+                  onClick={handleSignOut}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold text-white transition-colors cursor-pointer"
+                >
+                  <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+                  {t.inbox.signOutBtn}
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={closeAdminModal}
+                aria-label={t.inbox.closeLabel}
+                className="h-9 w-9 rounded-xl bg-white/10 hover:bg-white/20 flex items-center justify-center text-white transition-colors cursor-pointer"
+              >
+                <X className="h-5 w-5" aria-hidden="true" />
+              </button>
             </div>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
-            {user && (
+          {/* Segmented Mode Switcher: Suggestions vs Active Logins */}
+          {isAuthorizedAdmin && (
+            <div
+              role="tablist"
+              aria-label="Admin workspace tabs"
+              className="inline-flex items-center gap-1 p-1 rounded-xl bg-white/10"
+            >
               <button
                 type="button"
-                onClick={handleSignOut}
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold text-white transition-colors cursor-pointer"
+                role="tab"
+                aria-selected={activeTab === 'suggestions'}
+                onClick={() => setActiveTab('suggestions')}
+                className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-extrabold transition-colors cursor-pointer whitespace-nowrap ${
+                  activeTab === 'suggestions'
+                    ? 'bg-[#FFC93C] text-[#1F3A70] shadow-xs'
+                    : 'text-[#DCEBFA] hover:text-white'
+                }`}
               >
-                <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
-                {t.inbox.signOutBtn}
+                <Inbox className="h-3.5 w-3.5" aria-hidden="true" />
+                {t.inbox.suggestionsTab}
               </button>
-            )}
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label={t.inbox.closeLabel}
-              className="h-9 w-9 rounded-xl bg-white/10 hover:bg-white/20 flex items-center justify-center text-white transition-colors cursor-pointer"
-            >
-              <X className="h-5 w-5" aria-hidden="true" />
-            </button>
-          </div>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === 'sessions'}
+                onClick={() => setActiveTab('sessions')}
+                className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-extrabold transition-colors cursor-pointer whitespace-nowrap ${
+                  activeTab === 'sessions'
+                    ? 'bg-[#FFC93C] text-[#1F3A70] shadow-xs'
+                    : 'text-[#DCEBFA] hover:text-white'
+                }`}
+              >
+                <Users className="h-3.5 w-3.5" aria-hidden="true" />
+                {t.inbox.sessionsTab}
+              </button>
+            </div>
+          )}
         </div>
 
         {/* Body */}
@@ -271,6 +335,8 @@ export function TeamInboxModal({ isOpen, onClose }: TeamInboxModalProps) {
                 </p>
               )}
             </div>
+          ) : activeTab === 'sessions' ? (
+            <ActiveSessionsPanel onSwitchGoogle={handleSignIn} />
           ) : (
             <div className="space-y-4">
               {/* Filter bar */}
@@ -300,13 +366,16 @@ export function TeamInboxModal({ isOpen, onClose }: TeamInboxModalProps) {
                     );
                   })}
                 </div>
-                <span className="text-xs font-bold text-[#4B638C]">
+                <span className="text-xs font-bold text-[#4B638C] tabular-nums">
                   {filteredItems.length} / {suggestions.length}
                 </span>
               </div>
 
               {inboxPermissionError ? (
-                <div role="alert" className="py-8 px-5 text-center rounded-2xl bg-[#FEE4E2]/55 border border-[#FECDCA] space-y-4">
+                <div
+                  role="alert"
+                  className="py-8 px-5 text-center rounded-2xl bg-[#FEE4E2]/55 border border-[#FECDCA] space-y-4"
+                >
                   <p className="text-sm font-semibold text-[#B42318]">
                     {t.inbox.permissionError}
                   </p>
@@ -349,7 +418,7 @@ export function TeamInboxModal({ isOpen, onClose }: TeamInboxModalProps) {
                             {item.language}
                           </span>
                         </div>
-                        <span className="text-[#5F78A0] font-medium">
+                        <span className="text-[#5F78A0] font-medium tabular-nums">
                           {formatTimestamp(item.createdAt)}
                         </span>
                       </div>

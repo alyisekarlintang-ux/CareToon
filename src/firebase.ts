@@ -18,6 +18,38 @@ export const MAX_VIDEO_TITLE_LENGTH = 200;
 export const MAX_VIDEO_CATEGORY_LENGTH = 80;
 export const MAX_VIDEO_YOUTUBE_URL_LENGTH = 300;
 export const MAX_VIDEO_DIRECT_URL_LENGTH = 500;
+export const MAX_SESSION_ID_LENGTH = 128;
+export const MAX_DEVICE_SUMMARY_LENGTH = 120;
+
+export function generateVisitorSessionId(): string {
+  const randomPart =
+    typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+      ? crypto.randomUUID().replace(/[^a-zA-Z0-9_-]/g, '')
+      : `${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
+  return `vs_${randomPart}`.slice(0, MAX_SESSION_ID_LENGTH);
+}
+
+export function getDeviceSummary(): string {
+  if (typeof navigator === 'undefined') return 'Web Browser';
+  const ua = navigator.userAgent || '';
+
+  let os = 'Desktop';
+  if (/Android/i.test(ua)) os = 'Android';
+  else if (/iPhone|iPad|iPod/i.test(ua)) os = 'iOS';
+  else if (/Windows/i.test(ua)) os = 'Windows';
+  else if (/Mac OS X|Macintosh/i.test(ua)) os = 'macOS';
+  else if (/Linux/i.test(ua)) os = 'Linux';
+
+  let browser = 'Browser';
+  if (/Edg\//i.test(ua)) browser = 'Edge';
+  else if (/OPR\/|Opera/i.test(ua)) browser = 'Opera';
+  else if (/Chrome|CriOS/i.test(ua)) browser = 'Chrome';
+  else if (/Firefox|FxiOS/i.test(ua)) browser = 'Firefox';
+  else if (/Safari/i.test(ua)) browser = 'Safari';
+
+  const summary = `${os} · ${browser}`.trim().slice(0, MAX_DEVICE_SUMMARY_LENGTH);
+  return summary || 'Web Browser';
+}
 
 export const ADMIN_EMAIL = 'medrec.projectteam@gmail.com';
 export const ADMIN_EMAILS = [

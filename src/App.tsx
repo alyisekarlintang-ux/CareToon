@@ -14,6 +14,7 @@ import { JknSection } from './components/JknSection';
 import { SafetyK3Section } from './components/SafetyK3Section';
 import { VideoSection } from './components/VideoSection';
 import { SubscribeAndFooter } from './components/SubscribeAndFooter';
+import { TeamInboxModal } from './components/TeamInboxModal';
 import { VisitorLoginGate } from './components/VisitorLoginGate';
 
 function CareToonShell() {
@@ -34,6 +35,7 @@ function CareToonShell() {
         <VideoSection />
       </main>
       <SubscribeAndFooter />
+      <TeamInboxModal />
     </div>
   );
 }

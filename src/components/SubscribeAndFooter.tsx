@@ -8,6 +8,7 @@ import {
   Mail,
   Smile,
   User,
+  Users,
   Youtube,
 } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
@@ -23,7 +24,6 @@ import {
 } from '../firebase';
 import { LanguageSwitcher } from './LanguageSwitcher';
 import { MascotImage } from './MascotImage';
-import { TeamInboxModal } from './TeamInboxModal';
 
 function SuggestionBoxIcon({ className }: { className?: string }) {
   return (
@@ -48,13 +48,12 @@ function SuggestionBoxIcon({ className }: { className?: string }) {
 
 export function SubscribeAndFooter() {
   const { t, lang } = useLanguage();
-  const { visitor, logoutVisitor } = useUserSession();
+  const { visitor, logoutVisitor, isAdmin, isVisitorAdminEmail, openAdminModal } = useUserSession();
   const [feedback, setFeedback] = useState('');
   const [hasValidationError, setHasValidationError] = useState(false);
   const [hasSubmitError, setHasSubmitError] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSubmitted, setIsSubmitted] = useState(false);
-  const [isInboxOpen, setIsInboxOpen] = useState(false);
   const [showBackToTop, setShowBackToTop] = useState(false);
 
   useEffect(() => {
@@ -353,20 +352,28 @@ export function SubscribeAndFooter() {
             </div>
           </div>
 
-          <div className="pt-5 flex justify-center">
-            <button
-              type="button"
-              onClick={() => setIsInboxOpen(true)}
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-xs text-[#DCEBFA]/90 hover:text-white font-semibold transition-colors cursor-pointer"
-            >
-              <Inbox className="h-3.5 w-3.5 text-[#FFC93C]" aria-hidden="true" />
-              {t.subscribe.teamInboxButton}
-            </button>
-          </div>
+          {(isAdmin || isVisitorAdminEmail) && (
+            <div className="pt-5 flex flex-wrap items-center justify-center gap-2.5">
+              <button
+                type="button"
+                onClick={() => openAdminModal('suggestions')}
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-xs text-[#DCEBFA]/90 hover:text-white font-semibold transition-colors cursor-pointer"
+              >
+                <Inbox className="h-3.5 w-3.5 text-[#FFC93C]" aria-hidden="true" />
+                {t.subscribe.teamInboxButton}
+              </button>
+              <button
+                type="button"
+                onClick={() => openAdminModal('sessions')}
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-xs text-[#DCEBFA]/90 hover:text-white font-semibold transition-colors cursor-pointer"
+              >
+                <Users className="h-3.5 w-3.5 text-[#FFC93C]" aria-hidden="true" />
+                {t.inbox.sessionsTab}
+              </button>
+            </div>
+          )}
         </div>
       </footer>
-
-      <TeamInboxModal isOpen={isInboxOpen} onClose={() => setIsInboxOpen(false)} />
 
       {/* Back-to-Top Floating Button */}
       {showBackToTop && (

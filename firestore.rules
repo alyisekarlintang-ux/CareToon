@@ -113,6 +113,49 @@ service cloud.firestore {
         && data.updatedAt == request.time;
     }
 
+    function isValidVisitorSessionCreate(data, sessionId) {
+      return data.keys().hasAll(['sessionId', 'visitorName', 'visitorEmail', 'status', 'language', 'deviceSummary', 'isAdminVerified', 'loggedInAt', 'lastActiveAt'])
+        && data.keys().hasOnly(['sessionId', 'visitorName', 'visitorEmail', 'status', 'language', 'deviceSummary', 'isAdminVerified', 'loggedInAt', 'lastActiveAt'])
+        && data.sessionId is string
+        && data.sessionId == sessionId
+        && isValidSenderName(data.visitorName)
+        && isValidEmailFormat(data.visitorEmail)
+        && data.status is string
+        && data.status == 'active'
+        && data.language is string
+        && data.language in ['id', 'en']
+        && data.deviceSummary is string
+        && data.deviceSummary.size() >= 1
+        && data.deviceSummary.size() <= 120
+        && data.isAdminVerified is bool
+        && (data.isAdminVerified == false || isAdmin())
+        && data.loggedInAt is timestamp
+        && data.loggedInAt == request.time
+        && data.lastActiveAt is timestamp
+        && data.lastActiveAt == request.time;
+    }
+
+    function isValidVisitorSessionUpdate(data, sessionId) {
+      return data.keys().hasAll(['sessionId', 'visitorName', 'visitorEmail', 'status', 'language', 'deviceSummary', 'isAdminVerified', 'loggedInAt', 'lastActiveAt'])
+        && data.keys().hasOnly(['sessionId', 'visitorName', 'visitorEmail', 'status', 'language', 'deviceSummary', 'isAdminVerified', 'loggedInAt', 'lastActiveAt'])
+        && data.sessionId is string
+        && data.sessionId == sessionId
+        && isValidSenderName(data.visitorName)
+        && isValidEmailFormat(data.visitorEmail)
+        && data.status is string
+        && data.status in ['active', 'signed_out']
+        && data.language is string
+        && data.language in ['id', 'en']
+        && data.deviceSummary is string
+        && data.deviceSummary.size() >= 1
+        && data.deviceSummary.size() <= 120
+        && data.isAdminVerified is bool
+        && (data.isAdminVerified == false || isAdmin())
+        && data.loggedInAt is timestamp
+        && data.lastActiveAt is timestamp
+        && data.lastActiveAt == request.time;
+    }
+
     // Suggestions collection: public create with strict schema; admin-only read/review/delete
     match /suggestions/{suggestionId} {
       allow get: if isAdmin() && isValidId(suggestionId);
@@ -156,6 +199,26 @@ service cloud.firestore {
         && incoming().diff(existing()).affectedKeys().hasOnly(['titleEn', 'titleId', 'category', 'youtubeUrlEn', 'youtubeUrlId', 'videoUrlEn', 'videoUrlId', 'order', 'updatedByUid', 'updatedAt']);
 
       allow delete: if isAdmin() && isValidId(videoId);
+    }
+
+    // Visitor login sessions: visitors create & heartbeat their own session; only verified admins can read/list/delete
+    match /visitorSessions/{sessionId} {
+      allow get: if isAdmin() && isValidId(sessionId);
+      allow list: if isAdmin();
+
+      allow create: if isValidId(sessionId)
+        && isValidVisitorSessionCreate(incoming(), sessionId);
+
+      allow update: if isValidId(sessionId)
+        && isValidVisitorSessionUpdate(incoming(), sessionId)
+        && incoming().sessionId == existing().sessionId
+        && incoming().visitorName == existing().visitorName
+        && incoming().visitorEmail == existing().visitorEmail
+        && incoming().loggedInAt == existing().loggedInAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'language', 'deviceSummary', 'isAdminVerified', 'lastActiveAt'])
+        && (isAdmin() || existing().status == 'active');
+
+      allow delete: if isAdmin() && isValidId(sessionId);
     }
 
     // Admins registry: read own status only if already admin; managed out-of-band
