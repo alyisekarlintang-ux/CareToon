@@ -33,7 +33,11 @@ import {
   writeBatch,
 } from 'firebase/firestore';
 import { useLanguage } from '../context/LanguageContext';
-import { useUserSession } from '../context/UserSessionContext';
+import {
+  canOfferRedirectSignIn,
+  formatAdminAuthError,
+  useUserSession,
+} from '../context/UserSessionContext';
 import {
   EducationalVideo,
   extractYouTubeId,
@@ -394,7 +398,14 @@ function PlaybackSpeedButton({
 
 export function VideoSection() {
   const { lang, t } = useLanguage();
-  const { isAdmin, isVisitorAdminEmail, adminUser, signInAdmin } = useUserSession();
+  const {
+    isAdmin,
+    isVisitorAdminEmail,
+    isSigningInAdmin,
+    adminUser,
+    signInAdmin,
+    signInAdminWithRedirect,
+  } = useUserSession();
   const canEditPlaylist = isAdmin;
 
   const basePlaylistEn = getVideoPlaylist('en');
@@ -417,6 +428,7 @@ export function VideoSection() {
   const [formError, setFormError] = useState('');
   const [isSavingEditor, setIsSavingEditor] = useState(false);
   const [playlistActionError, setPlaylistActionError] = useState('');
+  const [showRedirectFallback, setShowRedirectFallback] = useState(false);
 
   const playlist: (EducationalVideo & { isCustom?: boolean; isEdited?: boolean })[] = useMemo(() => {
     const mergedBase = basePlaylist.map((video) => {
@@ -1500,18 +1512,29 @@ export function VideoSection() {
                   isVisitorAdminEmail && (
                     <button
                       type="button"
+                      disabled={isSigningInAdmin}
                       onClick={async () => {
                         setPlaylistActionError('');
+                        setShowRedirectFallback(false);
                         const result = await signInAdmin();
                         if (!result.ok) {
-                          setPlaylistActionError(t.profile.adminAuthError);
+                          setPlaylistActionError(formatAdminAuthError(result, t));
+                          if (
+                            canOfferRedirectSignIn() &&
+                            (result.errorCode === 'auth/popup-blocked' ||
+                              result.errorCode === 'auth/popup-closed-by-user' ||
+                              result.errorCode === 'auth/cancelled-popup-request' ||
+                              result.errorCode === 'auth/operation-not-supported-in-this-environment')
+                          ) {
+                            setShowRedirectFallback(true);
+                          }
                         }
                       }}
                       title={t.videos.verifyAdminBtn}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#EEF5FC] border border-[#C6DAF2] text-[11px] font-bold text-[#2F5FB3] hover:bg-[#DCEBFA] transition-colors cursor-pointer"
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#EEF5FC] border border-[#C6DAF2] text-[11px] font-bold text-[#2F5FB3] hover:bg-[#DCEBFA] transition-colors cursor-pointer disabled:opacity-60"
                     >
                       <Lock className="h-3 w-3" aria-hidden="true" />
-                      <span>{t.videos.verifyAdminBtn}</span>
+                      <span>{isSigningInAdmin ? t.inbox.verifyingBtn : t.videos.verifyAdminBtn}</span>
                     </button>
                   )
                 )}
@@ -1519,9 +1542,19 @@ export function VideoSection() {
             </div>
 
             {playlistActionError && (
-              <p role="alert" className="mb-3 px-1 text-xs font-semibold text-[#B42318]">
-                {playlistActionError}
-              </p>
+              <div role="alert" className="mb-3 px-1 space-y-2">
+                <p className="text-xs font-semibold text-[#B42318]">{playlistActionError}</p>
+                {showRedirectFallback && (
+                  <button
+                    type="button"
+                    disabled={isSigningInAdmin}
+                    onClick={() => void signInAdminWithRedirect()}
+                    className="inline-flex items-center justify-center px-3 py-1.5 rounded-lg bg-[#EEF5FC] border border-[#C6DAF2] text-[11px] font-extrabold text-[#2F5FB3] hover:bg-[#DCEBFA] transition-colors cursor-pointer disabled:opacity-60"
+                  >
+                    {t.inbox.redirectFallbackBtn}
+                  </button>
+                )}
+              </div>
             )}
 
             {/* Inline Dual-Language Replace / Add Video Form (Admin Only) */}

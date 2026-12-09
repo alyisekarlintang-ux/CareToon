@@ -2,7 +2,11 @@ import { useEffect, useRef, useState } from 'react';
 import { Inbox, LogOut, Mail, ShieldCheck, Users, X } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
 import { useLearningProgress } from '../context/LearningProgressContext';
-import { useUserSession } from '../context/UserSessionContext';
+import {
+  canOfferRedirectSignIn,
+  formatAdminAuthError,
+  useUserSession,
+} from '../context/UserSessionContext';
 import { LinearProgressBar } from './LinearProgressBar';
 
 function getInitials(name: string): string {
@@ -19,13 +23,18 @@ export function UserProfileMenu() {
     logoutVisitor,
     isAdmin,
     isVisitorAdminEmail,
+    isSigningInAdmin,
+    lastAuthError,
     signInAdmin,
+    signInAdminWithRedirect,
+    clearAuthError,
     signOutAdmin,
     openAdminModal,
   } = useUserSession();
   const { adminStats, jknStats, k3Stats } = useLearningProgress();
   const [isOpen, setIsOpen] = useState(false);
-  const [adminAuthError, setAdminAuthError] = useState(false);
+  const [localErrorMsg, setLocalErrorMsg] = useState('');
+  const [showRedirectFallback, setShowRedirectFallback] = useState(false);
   const containerRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -120,7 +129,7 @@ export function UserProfileMenu() {
         <div
           role="dialog"
           aria-label={t.profile.title}
-          className="fixed sm:absolute right-4 sm:right-0 top-[4.25rem] sm:top-full sm:mt-2.5 w-[min(21rem,calc(100vw-2rem))] rounded-2xl bg-white border border-[#C6DCF5] shadow-xl p-5 z-50 text-left text-[#1F3A70]"
+          className="fixed sm:absolute right-4 sm:right-0 top-[4.25rem] sm:top-full sm:mt-2.5 w-[min(21rem,calc(100vw-2rem))] max-h-[calc(100vh-5.5rem)] overflow-y-auto rounded-2xl bg-white border border-[#C6DCF5] shadow-xl p-5 z-50 text-left text-[#1F3A70]"
         >
           {/* Identity Header */}
           <div className="flex items-start justify-between gap-3 pb-4 border-b border-[#DCEBFA]">
@@ -196,7 +205,9 @@ export function UserProfileMenu() {
                 <button
                   type="button"
                   onClick={async () => {
-                    setAdminAuthError(false);
+                    setLocalErrorMsg('');
+                    setShowRedirectFallback(false);
+                    clearAuthError();
                     await signOutAdmin();
                   }}
                   className="underline underline-offset-2 hover:text-[#0E3D2E] cursor-pointer"
@@ -207,25 +218,46 @@ export function UserProfileMenu() {
             )}
 
             {!isAdmin && isVisitorAdminEmail && (
-              <div>
+              <div className="space-y-2">
                 <button
                   type="button"
+                  disabled={isSigningInAdmin}
                   onClick={async () => {
-                    setAdminAuthError(false);
+                    setLocalErrorMsg('');
+                    setShowRedirectFallback(false);
                     const result = await signInAdmin();
                     if (!result.ok) {
-                      setAdminAuthError(true);
+                      setLocalErrorMsg(formatAdminAuthError(result, t));
+                      if (
+                        canOfferRedirectSignIn() &&
+                        (result.errorCode === 'auth/popup-blocked' ||
+                          result.errorCode === 'auth/popup-closed-by-user' ||
+                          result.errorCode === 'auth/cancelled-popup-request' ||
+                          result.errorCode === 'auth/operation-not-supported-in-this-environment')
+                      ) {
+                        setShowRedirectFallback(true);
+                      }
                     }
                   }}
-                  className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#FFC93C] hover:bg-[#FFD35C] text-xs font-extrabold text-[#1F3A70] transition-colors cursor-pointer"
+                  className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#FFC93C] hover:bg-[#FFD35C] text-xs font-extrabold text-[#1F3A70] transition-colors cursor-pointer disabled:opacity-60"
                 >
                   <ShieldCheck className="h-3.5 w-3.5 text-[#1F3A70]" aria-hidden="true" />
-                  <span>{t.profile.verifyAdminBtn}</span>
+                  <span>{isSigningInAdmin ? t.inbox.verifyingBtn : t.profile.verifyAdminBtn}</span>
                 </button>
-                {adminAuthError && (
-                  <p role="alert" className="mt-1.5 text-[11px] font-semibold text-[#B42318]">
-                    {t.profile.adminAuthError}
+                {(localErrorMsg || (lastAuthError && !lastAuthError.ok)) && (
+                  <p role="alert" className="text-[11px] font-semibold text-[#B42318] leading-snug">
+                    {localErrorMsg || formatAdminAuthError(lastAuthError, t)}
                   </p>
+                )}
+                {showRedirectFallback && (
+                  <button
+                    type="button"
+                    disabled={isSigningInAdmin}
+                    onClick={() => void signInAdminWithRedirect()}
+                    className="w-full inline-flex items-center justify-center gap-2 px-3 py-2 rounded-xl bg-[#EEF5FC] hover:bg-[#DCEBFA] text-[11px] font-extrabold text-[#2F5FB3] transition-colors cursor-pointer disabled:opacity-60"
+                  >
+                    {t.inbox.redirectFallbackBtn}
+                  </button>
                 )}
               </div>
             )}

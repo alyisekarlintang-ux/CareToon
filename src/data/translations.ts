@@ -185,10 +185,16 @@ export interface UiTranslations {
     popupBlockedError: string;
     switchGoogleBtn: string;
     permissionError: string;
+    permissionErrorWithEmail: string;
     anonymousSender: string;
     suggestionsTab: string;
     sessionsTab: string;
     sessionsSubtitle: string;
+    unauthorizedDomainError: string;
+    unauthorizedEmailError: string;
+    popupClosedError: string;
+    redirectFallbackBtn: string;
+    verifyingBtn: string;
   };
   sessionsMonitor: {
     onlineNowCount: string;
@@ -459,10 +465,16 @@ export const UI_TRANSLATIONS: Record<Language, UiTranslations> = {
       popupBlockedError: 'Browser blocked the Google sign-in popup. Allow popups for this site and try again.',
       switchGoogleBtn: 'Switch Google Account',
       permissionError: 'Firestore denied permission to read suggestions for this account. Try switching to an authorized Google account.',
+      permissionErrorWithEmail: 'Permission denied for Google account ({email}). Switch to an authorized team account or check Firestore rules.',
       anonymousSender: 'Visitor (name not recorded)',
       suggestionsTab: 'Suggestions',
       sessionsTab: 'Active Logins',
       sessionsSubtitle: 'Monitor who is currently signed in to Care-Toon and review suspicious login activity.',
+      unauthorizedDomainError: 'Domain "{host}" is not yet listed in Firebase Authentication Authorized Domains. Add this domain in Firebase Console → Authentication → Settings → Authorized domains.',
+      unauthorizedEmailError: 'Google account ({email}) is not registered as an admin. Use your personal UGM or MedRec account.',
+      popupClosedError: 'Google sign-in window closed before finishing. Try again or use Full-Page Sign-In.',
+      redirectFallbackBtn: 'Try Full-Page Sign-In',
+      verifyingBtn: 'Verifying...',
     },
     sessionsMonitor: {
       onlineNowCount: 'Online Now',
@@ -734,10 +746,16 @@ export const UI_TRANSLATIONS: Record<Language, UiTranslations> = {
       popupBlockedError: 'Popup login Google diblokir browser. Izinkan popup di situs ini lalu coba lagi.',
       switchGoogleBtn: 'Ganti Akun Google',
       permissionError: 'Izin membaca data kotak masuk ditolak oleh database untuk akun ini. Silakan ganti ke akun Google tim yang berwenang.',
+      permissionErrorWithEmail: 'Izin database ditolak untuk akun Google ({email}). Pastikan memilih akun pribadi/MedRec terverifikasi dan aturan database terbaru sudah terpasang.',
       anonymousSender: 'Pengunjung (nama belum tercatat)',
       suggestionsTab: 'Kotak Saran',
       sessionsTab: 'Pengguna Login',
       sessionsSubtitle: 'Pantau siapa saja yang sedang login di Care-Toon dan deteksi aktivitas login mencurigakan.',
+      unauthorizedDomainError: 'Domain situs ini ("{host}") belum terdaftar di Firebase Authentication → Authorized domains. Tambahkan domain ini di Firebase Console agar login Google di link deploy bisa berjalan.',
+      unauthorizedEmailError: 'Akun Google yang dipilih ({email}) bukan akun admin terdaftar. Pilih akun pribadi UGM atau akun MedRec.',
+      popupClosedError: 'Jendela login Google tertutup sebelum selesai atau diblokir browser. Coba klik sekali lagi atau gunakan Login Halaman Penuh.',
+      redirectFallbackBtn: 'Login Halaman Penuh',
+      verifyingBtn: 'Memverifikasi...',
     },
     sessionsMonitor: {
       onlineNowCount: 'Sedang Online',

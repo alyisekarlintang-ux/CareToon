@@ -23,7 +23,12 @@ import {
   X,
 } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
-import { AdminModalTab, useUserSession } from '../context/UserSessionContext';
+import {
+  AdminModalTab,
+  canOfferRedirectSignIn,
+  formatAdminAuthError,
+  useUserSession,
+} from '../context/UserSessionContext';
 import { db, handleFirestoreError, OperationType } from '../firebase';
 import { ActiveSessionsPanel } from './ActiveSessionsPanel';
 
@@ -45,7 +50,11 @@ export function TeamInboxModal() {
     isAuthReady,
     isAdmin: isAuthorizedAdmin,
     isVisitorAdminEmail,
+    isSigningInAdmin,
+    lastAuthError,
     signInAdmin,
+    signInAdminWithRedirect,
+    clearAuthError,
     signOutAdmin,
     adminModalTab,
     closeAdminModal,
@@ -54,6 +63,7 @@ export function TeamInboxModal() {
   const isOpen = adminModalTab !== null && (isAuthorizedAdmin || isVisitorAdminEmail);
   const [activeTab, setActiveTab] = useState<AdminModalTab>(adminModalTab ?? 'suggestions');
   const [authErrorMsg, setAuthErrorMsg] = useState('');
+  const [showRedirectFallback, setShowRedirectFallback] = useState(false);
   const [inboxPermissionError, setInboxPermissionError] = useState(false);
   const [suggestions, setSuggestions] = useState<SuggestionItem[]>([]);
   const [isLoading, setIsLoading] = useState(false);
@@ -127,18 +137,26 @@ export function TeamInboxModal() {
 
   const handleSignIn = async () => {
     setAuthErrorMsg('');
+    setShowRedirectFallback(false);
     const result = await signInAdmin();
     if (!result.ok) {
-      if (result.errorCode === 'auth/popup-blocked') {
-        setAuthErrorMsg(t.inbox.popupBlockedError);
-      } else if (result.errorCode !== 'unauthorized-email') {
-        setAuthErrorMsg(t.inbox.authError);
+      setAuthErrorMsg(formatAdminAuthError(result, t));
+      if (
+        canOfferRedirectSignIn() &&
+        (result.errorCode === 'auth/popup-blocked' ||
+          result.errorCode === 'auth/popup-closed-by-user' ||
+          result.errorCode === 'auth/cancelled-popup-request' ||
+          result.errorCode === 'auth/operation-not-supported-in-this-environment')
+      ) {
+        setShowRedirectFallback(true);
       }
     }
   };
 
   const handleSignOut = async () => {
     setAuthErrorMsg('');
+    setShowRedirectFallback(false);
+    clearAuthError();
     setInboxPermissionError(false);
     await signOutAdmin();
     setSuggestions([]);
@@ -289,17 +307,30 @@ export function TeamInboxModal() {
                 {t.inbox.signInTitle}
               </h3>
               <p className="text-sm text-[#2C4470] mb-6 leading-relaxed">{t.inbox.signInDesc}</p>
-              <button
-                type="button"
-                onClick={handleSignIn}
-                className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-2xl bg-[#FFC93C] text-[#1F3A70] font-extrabold text-sm hover:bg-[#FFD35C] transition-colors shadow-sm cursor-pointer"
-              >
-                <LogIn className="h-4 w-4" aria-hidden="true" />
-                {t.inbox.signInBtn}
-              </button>
-              {authErrorMsg && (
-                <p role="alert" className="mt-4 text-xs font-semibold text-[#B42318]">
-                  {authErrorMsg}
+              <div className="flex flex-wrap items-center justify-center gap-3">
+                <button
+                  type="button"
+                  disabled={isSigningInAdmin}
+                  onClick={handleSignIn}
+                  className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-2xl bg-[#FFC93C] text-[#1F3A70] font-extrabold text-sm hover:bg-[#FFD35C] transition-colors shadow-sm cursor-pointer disabled:opacity-60"
+                >
+                  <LogIn className="h-4 w-4" aria-hidden="true" />
+                  {isSigningInAdmin ? t.inbox.verifyingBtn : t.inbox.signInBtn}
+                </button>
+                {showRedirectFallback && (
+                  <button
+                    type="button"
+                    disabled={isSigningInAdmin}
+                    onClick={() => void signInAdminWithRedirect()}
+                    className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-2xl bg-[#EEF5FC] text-[#2F5FB3] font-extrabold text-sm hover:bg-[#DCEBFA] transition-colors cursor-pointer disabled:opacity-60"
+                  >
+                    {t.inbox.redirectFallbackBtn}
+                  </button>
+                )}
+              </div>
+              {(authErrorMsg || (lastAuthError && !lastAuthError.ok)) && (
+                <p role="alert" className="mt-4 text-xs font-semibold text-[#B42318] leading-relaxed">
+                  {authErrorMsg || formatAdminAuthError(lastAuthError, t)}
                 </p>
               )}
             </div>
@@ -314,12 +345,23 @@ export function TeamInboxModal() {
               <div className="flex flex-wrap items-center justify-center gap-3">
                 <button
                   type="button"
+                  disabled={isSigningInAdmin}
                   onClick={handleSignIn}
-                  className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-2xl bg-[#FFC93C] text-[#1F3A70] font-extrabold text-sm hover:bg-[#FFD35C] transition-colors cursor-pointer"
+                  className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-2xl bg-[#FFC93C] text-[#1F3A70] font-extrabold text-sm hover:bg-[#FFD35C] transition-colors cursor-pointer disabled:opacity-60"
                 >
                   <LogIn className="h-4 w-4" aria-hidden="true" />
-                  {t.inbox.switchGoogleBtn}
+                  {isSigningInAdmin ? t.inbox.verifyingBtn : t.inbox.switchGoogleBtn}
                 </button>
+                {showRedirectFallback && (
+                  <button
+                    type="button"
+                    disabled={isSigningInAdmin}
+                    onClick={() => void signInAdminWithRedirect()}
+                    className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-2xl bg-[#EEF5FC] text-[#2F5FB3] font-extrabold text-sm hover:bg-[#DCEBFA] transition-colors cursor-pointer disabled:opacity-60"
+                  >
+                    {t.inbox.redirectFallbackBtn}
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={handleSignOut}
@@ -329,9 +371,9 @@ export function TeamInboxModal() {
                   {t.inbox.signOutBtn}
                 </button>
               </div>
-              {authErrorMsg && (
-                <p role="alert" className="mt-4 text-xs font-semibold text-[#B42318]">
-                  {authErrorMsg}
+              {(authErrorMsg || (lastAuthError && !lastAuthError.ok)) && (
+                <p role="alert" className="mt-4 text-xs font-semibold text-[#B42318] leading-relaxed">
+                  {authErrorMsg || formatAdminAuthError(lastAuthError, t)}
                 </p>
               )}
             </div>
@@ -377,15 +419,16 @@ export function TeamInboxModal() {
                   className="py-8 px-5 text-center rounded-2xl bg-[#FEE4E2]/55 border border-[#FECDCA] space-y-4"
                 >
                   <p className="text-sm font-semibold text-[#B42318]">
-                    {t.inbox.permissionError}
+                    {t.inbox.permissionErrorWithEmail.replace('{email}', adminEmail ?? '—')}
                   </p>
                   <button
                     type="button"
+                    disabled={isSigningInAdmin}
                     onClick={handleSignIn}
-                    className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[#FFC93C] text-[#1F3A70] font-extrabold text-xs hover:bg-[#FFD35C] transition-colors cursor-pointer"
+                    className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[#FFC93C] text-[#1F3A70] font-extrabold text-xs hover:bg-[#FFD35C] transition-colors cursor-pointer disabled:opacity-60"
                   >
                     <LogIn className="h-3.5 w-3.5" aria-hidden="true" />
-                    {t.inbox.switchGoogleBtn}
+                    {isSigningInAdmin ? t.inbox.verifyingBtn : t.inbox.switchGoogleBtn}
                   </button>
                 </div>
               ) : isLoading ? (

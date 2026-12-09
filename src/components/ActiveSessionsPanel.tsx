@@ -56,7 +56,7 @@ const RAPID_LOGIN_WINDOW_MS = 60 * 60 * 1000;
 
 export function ActiveSessionsPanel({ onSwitchGoogle }: ActiveSessionsPanelProps) {
   const { t, lang } = useLanguage();
-  const { visitor, isAuthReady, isAdmin } = useUserSession();
+  const { visitor, adminEmail, isAuthReady, isAdmin } = useUserSession();
   const [sessions, setSessions] = useState<VisitorSessionRecord[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [permissionError, setPermissionError] = useState(false);
@@ -272,7 +272,7 @@ export function ActiveSessionsPanel({ onSwitchGoogle }: ActiveSessionsPanelProps
         className="py-8 px-5 text-center rounded-2xl bg-[#FEE4E2]/55 border border-[#FECDCA] space-y-4"
       >
         <p className="text-sm font-semibold text-[#B42318]">
-          {t.sessionsMonitor.permissionError}
+          {t.sessionsMonitor.permissionError} ({adminEmail ?? '—'})
         </p>
         <button
           type="button"

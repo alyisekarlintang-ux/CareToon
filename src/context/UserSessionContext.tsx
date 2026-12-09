@@ -1,7 +1,16 @@
 import { createContext, ReactNode, useContext, useEffect, useRef, useState } from 'react';
-import { onAuthStateChanged, signInWithPopup, signOut, User } from 'firebase/auth';
+import {
+  getIdTokenResult,
+  getRedirectResult,
+  onAuthStateChanged,
+  signInWithPopup,
+  signInWithRedirect,
+  signOut,
+  User,
+} from 'firebase/auth';
 import { doc, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore';
 import { useLanguage } from './LanguageContext';
+import { UiTranslations } from '../data/translations';
 import {
   auth,
   db,
@@ -28,6 +37,7 @@ export interface VisitorUser {
 export interface AdminSignInResult {
   ok: boolean;
   errorCode?: string;
+  signedInEmail?: string;
 }
 
 export type AdminModalTab = 'suggestions' | 'sessions';
@@ -41,7 +51,11 @@ interface UserSessionContextValue {
   isAuthReady: boolean;
   isAdmin: boolean;
   isVisitorAdminEmail: boolean;
+  isSigningInAdmin: boolean;
+  lastAuthError: AdminSignInResult | null;
   signInAdmin: () => Promise<AdminSignInResult>;
+  signInAdminWithRedirect: () => Promise<AdminSignInResult>;
+  clearAuthError: () => void;
   signOutAdmin: () => Promise<void>;
   adminModalTab: AdminModalTab | null;
   openAdminModal: (tab?: AdminModalTab) => void;
@@ -54,6 +68,41 @@ const SESSION_HEARTBEAT_MS = 120_000;
 const SESSION_ID_REGEX = /^[a-zA-Z0-9_-]+$/;
 
 const UserSessionContext = createContext<UserSessionContextValue | undefined>(undefined);
+
+export function formatAdminAuthError(
+  result: AdminSignInResult | null | undefined,
+  t: UiTranslations
+): string {
+  if (!result || result.ok) return '';
+  const code = result.errorCode ?? 'auth-failed';
+  const host = typeof window !== 'undefined' ? window.location.hostname : '';
+
+  if (code === 'auth/unauthorized-domain') {
+    return t.inbox.unauthorizedDomainError.replace('{host}', host);
+  }
+  if (code === 'auth/popup-blocked') {
+    return t.inbox.popupBlockedError;
+  }
+  if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+    return t.inbox.popupClosedError;
+  }
+  if (code === 'unauthorized-email') {
+    return t.inbox.unauthorizedEmailError.replace('{email}', result.signedInEmail ?? '—');
+  }
+  if (code === 'email-not-verified-token') {
+    return t.inbox.permissionErrorWithEmail.replace('{email}', result.signedInEmail ?? '—');
+  }
+  return `${t.inbox.authError} (${code})`;
+}
+
+export function canOfferRedirectSignIn(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    return window.top === window.self;
+  } catch {
+    return false;
+  }
+}
 
 function loadStoredVisitor(): VisitorUser | null {
   try {
@@ -125,11 +174,48 @@ function getFirestoreErrorCode(error: unknown): string {
   return '';
 }
 
+async function evaluateSignedInAdmin(user: User): Promise<AdminSignInResult> {
+  const email = getAdminUserEmail(user);
+  const authorized = isAuthorizedAdminUser(user);
+  if (!authorized) {
+    return {
+      ok: false,
+      errorCode: 'unauthorized-email',
+      signedInEmail: email ?? undefined,
+    };
+  }
+
+  try {
+    const tokenResult = await getIdTokenResult(user);
+    const tokenEmail =
+      typeof tokenResult.claims.email === 'string'
+        ? tokenResult.claims.email.trim().toLowerCase()
+        : null;
+    const tokenVerified = tokenResult.claims.email_verified === true;
+    if (!tokenEmail || !tokenVerified) {
+      return {
+        ok: false,
+        errorCode: 'email-not-verified-token',
+        signedInEmail: email ?? tokenEmail ?? undefined,
+      };
+    }
+  } catch {
+    // Proceed if token claims check transiently fails offline; Firestore rules validate server-side
+  }
+
+  return {
+    ok: true,
+    signedInEmail: email ?? undefined,
+  };
+}
+
 export function UserSessionProvider({ children }: { children: ReactNode }) {
   const { lang } = useLanguage();
   const [visitor, setVisitor] = useState<VisitorUser | null>(() => loadStoredVisitor());
   const [adminUser, setAdminUser] = useState<User | null>(auth.currentUser);
   const [isAuthReady, setIsAuthReady] = useState(false);
+  const [isSigningInAdmin, setIsSigningInAdmin] = useState(false);
+  const [lastAuthError, setLastAuthError] = useState<AdminSignInResult | null>(null);
   const [adminModalTab, setAdminModalTab] = useState<AdminModalTab | null>(null);
   const terminatedSessionRef = useRef<string | null>(null);
   const syncingSessionRef = useRef<string | null>(null);
@@ -142,11 +228,31 @@ export function UserSessionProvider({ children }: { children: ReactNode }) {
     setAdminModalTab(null);
   };
 
+  const clearAuthError = () => {
+    setLastAuthError(null);
+  };
+
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
       setAdminUser(currentUser);
       setIsAuthReady(true);
     });
+
+    void getRedirectResult(auth)
+      .then(async (credential) => {
+        if (!credential?.user) return;
+        const result = await evaluateSignedInAdmin(credential.user);
+        if (!result.ok) {
+          setLastAuthError(result);
+        } else {
+          setLastAuthError(null);
+        }
+      })
+      .catch((error) => {
+        const errorCode = getFirestoreErrorCode(error) || 'auth-failed';
+        setLastAuthError({ ok: false, errorCode });
+      });
+
     return () => unsubscribe();
   }, []);
 
@@ -211,7 +317,6 @@ export function UserSessionProvider({ children }: { children: ReactNode }) {
     }
   };
 
-  // Sync visitor session creation/status & keep heartbeat alive while active
   useEffect(() => {
     if (!isAuthReady || !visitor) return;
     let isDisposed = false;
@@ -283,19 +388,43 @@ export function UserSessionProvider({ children }: { children: ReactNode }) {
   };
 
   const signInAdmin = async (): Promise<AdminSignInResult> => {
+    if (isSigningInAdmin) {
+      return { ok: false, errorCode: 'auth/cancelled-popup-request' };
+    }
+    setIsSigningInAdmin(true);
+    setLastAuthError(null);
     try {
       const credential = await signInWithPopup(auth, googleProvider);
-      const authorized = isAuthorizedAdminUser(credential.user);
-      return {
-        ok: authorized,
-        errorCode: authorized ? undefined : 'unauthorized-email',
-      };
+      const result = await evaluateSignedInAdmin(credential.user);
+      if (!result.ok) {
+        setLastAuthError(result);
+      }
+      return result;
     } catch (error) {
-      const errorCode =
-        error && typeof error === 'object' && 'code' in error && typeof error.code === 'string'
-          ? error.code
-          : 'auth-failed';
-      return { ok: false, errorCode };
+      const errorCode = getFirestoreErrorCode(error) || 'auth-failed';
+      const failedResult: AdminSignInResult = { ok: false, errorCode };
+      setLastAuthError(failedResult);
+      return failedResult;
+    } finally {
+      setIsSigningInAdmin(false);
+    }
+  };
+
+  const signInAdminWithRedirect = async (): Promise<AdminSignInResult> => {
+    if (isSigningInAdmin) {
+      return { ok: false, errorCode: 'auth/cancelled-popup-request' };
+    }
+    setIsSigningInAdmin(true);
+    setLastAuthError(null);
+    try {
+      await signInWithRedirect(auth, googleProvider);
+      return { ok: true };
+    } catch (error) {
+      const errorCode = getFirestoreErrorCode(error) || 'auth-failed';
+      const failedResult: AdminSignInResult = { ok: false, errorCode };
+      setLastAuthError(failedResult);
+      setIsSigningInAdmin(false);
+      return failedResult;
     }
   };
 
@@ -303,6 +432,7 @@ export function UserSessionProvider({ children }: { children: ReactNode }) {
     if (visitor && getSyncedSessionId() === visitor.sessionId) {
       await updateSessionDoc(visitor, 'active', false);
     }
+    setLastAuthError(null);
     await signOut(auth);
   };
 
@@ -317,7 +447,11 @@ export function UserSessionProvider({ children }: { children: ReactNode }) {
         isAuthReady,
         isAdmin,
         isVisitorAdminEmail,
+        isSigningInAdmin,
+        lastAuthError,
         signInAdmin,
+        signInAdminWithRedirect,
+        clearAuthError,
         signOutAdmin,
         adminModalTab,
         openAdminModal,
