@@ -7,6 +7,7 @@ const app = initializeApp(firebaseConfig);
 export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
 export const auth = getAuth(app);
 export const googleProvider = new GoogleAuthProvider();
+googleProvider.setCustomParameters({ prompt: 'select_account' });
 
 export const MAX_SUGGESTION_LENGTH = 1000;
 export const MAX_SENDER_NAME_LENGTH = 120;
@@ -24,6 +25,13 @@ export const ADMIN_EMAILS = [
   'medrec.projectteam@gmail.com',
 ] as const;
 
+export function getAdminUserEmail(user: User | null | undefined): string | null {
+  if (!user) return null;
+  if (user.email) return user.email.trim().toLowerCase();
+  const providerWithEmail = user.providerData?.find((p) => Boolean(p.email));
+  return providerWithEmail?.email ? providerWithEmail.email.trim().toLowerCase() : null;
+}
+
 export function isAdminEmail(email?: string | null): boolean {
   if (!email) return false;
   const normalized = email.trim().toLowerCase();
@@ -31,7 +39,12 @@ export function isAdminEmail(email?: string | null): boolean {
 }
 
 export function isAuthorizedAdminUser(user: User | null | undefined): boolean {
-  return Boolean(user && user.emailVerified && isAdminEmail(user.email));
+  if (!user) return false;
+  const email = getAdminUserEmail(user);
+  const hasVerifiedGoogle =
+    Boolean(user.emailVerified) ||
+    Boolean(user.providerData?.some((p) => p.providerId === 'google.com' && Boolean(p.email)));
+  return Boolean(email && hasVerifiedGoogle && isAdminEmail(email));
 }
 
 export enum OperationType {

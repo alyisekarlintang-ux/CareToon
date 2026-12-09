@@ -35,12 +35,14 @@ export function TeamInboxModal({ isOpen, onClose }: TeamInboxModalProps) {
   const { t, lang } = useLanguage();
   const {
     adminUser: user,
+    adminEmail,
     isAuthReady,
     isAdmin: isAuthorizedAdmin,
     signInAdmin,
     signOutAdmin,
   } = useUserSession();
-  const [authError, setAuthError] = useState(false);
+  const [authErrorMsg, setAuthErrorMsg] = useState('');
+  const [inboxPermissionError, setInboxPermissionError] = useState(false);
   const [suggestions, setSuggestions] = useState<SuggestionItem[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [filter, setFilter] = useState<'all' | 'new' | 'reviewed'>('all');
@@ -63,6 +65,7 @@ export function TeamInboxModal({ isOpen, onClose }: TeamInboxModalProps) {
     }
 
     setIsLoading(true);
+    setInboxPermissionError(false);
     const suggestionsQuery = query(
       collection(db, 'suggestions'),
       orderBy('createdAt', 'desc'),
@@ -85,11 +88,17 @@ export function TeamInboxModal({ isOpen, onClose }: TeamInboxModalProps) {
           };
         });
         setSuggestions(items);
+        setInboxPermissionError(false);
         setIsLoading(false);
       },
       (error) => {
         setIsLoading(false);
-        handleFirestoreError(error, OperationType.LIST, 'suggestions');
+        setInboxPermissionError(true);
+        try {
+          handleFirestoreError(error, OperationType.LIST, 'suggestions');
+        } catch {
+          // Structured error logged while rendering clear inline permission banner
+        }
       }
     );
 
@@ -99,14 +108,20 @@ export function TeamInboxModal({ isOpen, onClose }: TeamInboxModalProps) {
   if (!isOpen) return null;
 
   const handleSignIn = async () => {
-    setAuthError(false);
-    const ok = await signInAdmin();
-    if (!ok) {
-      setAuthError(true);
+    setAuthErrorMsg('');
+    const result = await signInAdmin();
+    if (!result.ok) {
+      if (result.errorCode === 'auth/popup-blocked') {
+        setAuthErrorMsg(t.inbox.popupBlockedError);
+      } else if (result.errorCode !== 'unauthorized-email') {
+        setAuthErrorMsg(t.inbox.authError);
+      }
     }
   };
 
   const handleSignOut = async () => {
+    setAuthErrorMsg('');
+    setInboxPermissionError(false);
     await signOutAdmin();
     setSuggestions([]);
   };
@@ -218,9 +233,9 @@ export function TeamInboxModal({ isOpen, onClose }: TeamInboxModalProps) {
                 <LogIn className="h-4 w-4" aria-hidden="true" />
                 {t.inbox.signInBtn}
               </button>
-              {authError && (
+              {authErrorMsg && (
                 <p role="alert" className="mt-4 text-xs font-semibold text-[#B42318]">
-                  {t.inbox.authError}
+                  {authErrorMsg}
                 </p>
               )}
             </div>
@@ -230,16 +245,31 @@ export function TeamInboxModal({ isOpen, onClose }: TeamInboxModalProps) {
                 {t.inbox.unauthorizedTitle}
               </h3>
               <p className="text-sm text-[#2C4470] mb-6 leading-relaxed">
-                {t.inbox.unauthorizedDesc.replace('{email}', user.email ?? '—')}
+                {t.inbox.unauthorizedDesc.replace('{email}', adminEmail ?? '—')}
               </p>
-              <button
-                type="button"
-                onClick={handleSignOut}
-                className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-2xl bg-[#2F5FB3] text-white font-bold text-sm hover:bg-[#1F3A70] transition-colors cursor-pointer"
-              >
-                <LogOut className="h-4 w-4" aria-hidden="true" />
-                {t.inbox.signOutBtn}
-              </button>
+              <div className="flex flex-wrap items-center justify-center gap-3">
+                <button
+                  type="button"
+                  onClick={handleSignIn}
+                  className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-2xl bg-[#FFC93C] text-[#1F3A70] font-extrabold text-sm hover:bg-[#FFD35C] transition-colors cursor-pointer"
+                >
+                  <LogIn className="h-4 w-4" aria-hidden="true" />
+                  {t.inbox.switchGoogleBtn}
+                </button>
+                <button
+                  type="button"
+                  onClick={handleSignOut}
+                  className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-2xl bg-[#EEF5FC] text-[#1F3A70] font-bold text-sm hover:bg-[#DCEBFA] transition-colors cursor-pointer"
+                >
+                  <LogOut className="h-4 w-4" aria-hidden="true" />
+                  {t.inbox.signOutBtn}
+                </button>
+              </div>
+              {authErrorMsg && (
+                <p role="alert" className="mt-4 text-xs font-semibold text-[#B42318]">
+                  {authErrorMsg}
+                </p>
+              )}
             </div>
           ) : (
             <div className="space-y-4">
@@ -275,7 +305,21 @@ export function TeamInboxModal({ isOpen, onClose }: TeamInboxModalProps) {
                 </span>
               </div>
 
-              {isLoading ? (
+              {inboxPermissionError ? (
+                <div role="alert" className="py-8 px-5 text-center rounded-2xl bg-[#FEE4E2]/55 border border-[#FECDCA] space-y-4">
+                  <p className="text-sm font-semibold text-[#B42318]">
+                    {t.inbox.permissionError}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={handleSignIn}
+                    className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[#FFC93C] text-[#1F3A70] font-extrabold text-xs hover:bg-[#FFD35C] transition-colors cursor-pointer"
+                  >
+                    <LogIn className="h-3.5 w-3.5" aria-hidden="true" />
+                    {t.inbox.switchGoogleBtn}
+                  </button>
+                </div>
+              ) : isLoading ? (
                 <p className="py-10 text-center text-sm font-semibold text-[#4B638C]">
                   {t.inbox.loadingList}
                 </p>

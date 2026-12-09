@@ -211,8 +211,8 @@ export function UserProfileMenu() {
                   type="button"
                   onClick={async () => {
                     setAdminAuthError(false);
-                    const ok = await signInAdmin();
-                    if (!ok) {
+                    const result = await signInAdmin();
+                    if (!result.ok) {
                       setAdminAuthError(true);
                     }
                   }}

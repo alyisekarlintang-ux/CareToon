@@ -182,6 +182,9 @@ export interface UiTranslations {
     emptyList: string;
     loadingList: string;
     authError: string;
+    popupBlockedError: string;
+    switchGoogleBtn: string;
+    permissionError: string;
     anonymousSender: string;
   };
   footer: {
@@ -421,6 +424,9 @@ export const UI_TRANSLATIONS: Record<Language, UiTranslations> = {
       emptyList: 'No suggestions found in this category yet.',
       loadingList: 'Loading suggestions...',
       authError: 'Sign-in could not be completed. Please allow popups and try again.',
+      popupBlockedError: 'Browser blocked the Google sign-in popup. Allow popups for this site and try again.',
+      switchGoogleBtn: 'Switch Google Account',
+      permissionError: 'Firestore denied permission to read suggestions for this account. Try switching to an authorized Google account.',
       anonymousSender: 'Visitor (name not recorded)',
     },
     footer: {
@@ -661,6 +667,9 @@ export const UI_TRANSLATIONS: Record<Language, UiTranslations> = {
       emptyList: 'Belum ada masukan di kategori ini.',
       loadingList: 'Memuat daftar masukan...',
       authError: 'Proses masuk gagal atau dibatalkan. Pastikan popup diizinkan lalu coba lagi.',
+      popupBlockedError: 'Popup login Google diblokir browser. Izinkan popup di situs ini lalu coba lagi.',
+      switchGoogleBtn: 'Ganti Akun Google',
+      permissionError: 'Izin membaca data kotak masuk ditolak oleh database untuk akun ini. Silakan ganti ke akun Google tim yang berwenang.',
       anonymousSender: 'Pengunjung (nama belum tercatat)',
     },
     footer: {

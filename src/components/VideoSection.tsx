@@ -1502,8 +1502,8 @@ export function VideoSection() {
                       type="button"
                       onClick={async () => {
                         setPlaylistActionError('');
-                        const ok = await signInAdmin();
-                        if (!ok) {
+                        const result = await signInAdmin();
+                        if (!result.ok) {
                           setPlaylistActionError(t.profile.adminAuthError);
                         }
                       }}

@@ -2,6 +2,7 @@ import { createContext, ReactNode, useContext, useEffect, useState } from 'react
 import { onAuthStateChanged, signInWithPopup, signOut, User } from 'firebase/auth';
 import {
   auth,
+  getAdminUserEmail,
   googleProvider,
   isAdminEmail,
   isAuthorizedAdminUser,
@@ -15,15 +16,21 @@ export interface VisitorUser {
   email: string;
 }
 
+export interface AdminSignInResult {
+  ok: boolean;
+  errorCode?: string;
+}
+
 interface UserSessionContextValue {
   visitor: VisitorUser | null;
   loginVisitor: (name: string, email: string) => void;
   logoutVisitor: () => void;
   adminUser: User | null;
+  adminEmail: string | null;
   isAuthReady: boolean;
   isAdmin: boolean;
   isVisitorAdminEmail: boolean;
-  signInAdmin: () => Promise<boolean>;
+  signInAdmin: () => Promise<AdminSignInResult>;
   signOutAdmin: () => Promise<void>;
 }
 
@@ -91,12 +98,20 @@ export function UserSessionProvider({ children }: { children: ReactNode }) {
     }
   };
 
-  const signInAdmin = async (): Promise<boolean> => {
+  const signInAdmin = async (): Promise<AdminSignInResult> => {
     try {
       const credential = await signInWithPopup(auth, googleProvider);
-      return isAuthorizedAdminUser(credential.user);
-    } catch {
-      return false;
+      const authorized = isAuthorizedAdminUser(credential.user);
+      return {
+        ok: authorized,
+        errorCode: authorized ? undefined : 'unauthorized-email',
+      };
+    } catch (error) {
+      const errorCode =
+        error && typeof error === 'object' && 'code' in error && typeof error.code === 'string'
+          ? error.code
+          : 'auth-failed';
+      return { ok: false, errorCode };
     }
   };
 
@@ -104,6 +119,7 @@ export function UserSessionProvider({ children }: { children: ReactNode }) {
     await signOut(auth);
   };
 
+  const adminEmail = getAdminUserEmail(adminUser);
   const isAdmin = isAuthorizedAdminUser(adminUser);
   const isVisitorAdminEmail = Boolean(visitor && isAdminEmail(visitor.email));
 
@@ -114,6 +130,7 @@ export function UserSessionProvider({ children }: { children: ReactNode }) {
         loginVisitor,
         logoutVisitor,
         adminUser,
+        adminEmail,
         isAuthReady,
         isAdmin,
         isVisitorAdminEmail,
