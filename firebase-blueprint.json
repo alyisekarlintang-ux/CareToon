@@ -1,0 +1,180 @@
+{
+  "entities": {
+    "Suggestion": {
+      "title": "Suggestion",
+      "description": "A visitor suggestion or feedback message submitted through the Care-Toon Suggestion Box.",
+      "type": "object",
+      "properties": {
+        "senderName": {
+          "type": "string",
+          "description": "The visitor's full name entered before entering the website.",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "senderEmail": {
+          "type": "string",
+          "format": "email",
+          "pattern": "^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$",
+          "description": "The visitor's email address entered before entering the website.",
+          "minLength": 3,
+          "maxLength": 254
+        },
+        "message": {
+          "type": "string",
+          "description": "The visitor's suggestion or feedback text.",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        "language": {
+          "type": "string",
+          "description": "The active interface language when the suggestion was submitted.",
+          "enum": ["id", "en"]
+        },
+        "status": {
+          "type": "string",
+          "description": "Review status of the suggestion.",
+          "enum": ["new", "reviewed"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the suggestion was submitted."
+        },
+        "reviewedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the team marked the suggestion as reviewed."
+        }
+      },
+      "required": ["senderName", "senderEmail", "message", "language", "status", "createdAt"]
+    },
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Authorized team member permitted to manage video catalog entries and visitor suggestions.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "maxLength": 254,
+          "description": "Verified Google account email address."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin"],
+          "description": "Role identifier."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the admin record was created."
+        }
+      },
+      "required": ["email", "role", "createdAt"]
+    },
+    "VideoCatalogItem": {
+      "title": "VideoCatalogItem",
+      "description": "Admin-managed educational playlist entry or override (built-in replacement or custom episode) displayed read-only to all visitors.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "Matching document identifier (built-in video id or custom-* id)."
+        },
+        "isCustom": {
+          "type": "boolean",
+          "description": "Whether this item is a newly added custom episode rather than an override of a built-in video."
+        },
+        "titleEn": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "English display title."
+        },
+        "titleId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "Indonesian display title."
+        },
+        "category": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Playlist category badge label."
+        },
+        "youtubeUrlEn": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 300,
+          "description": "Optional English YouTube URL."
+        },
+        "youtubeUrlId": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 300,
+          "description": "Optional Indonesian YouTube URL."
+        },
+        "videoUrlEn": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 500,
+          "description": "Optional direct English MP4/WebM URL."
+        },
+        "videoUrlId": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 500,
+          "description": "Optional direct Indonesian MP4/WebM URL."
+        },
+        "order": {
+          "type": "number",
+          "description": "Display sort index for custom entries."
+        },
+        "updatedByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "Firebase Auth UID of the verified admin who saved this item."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the catalog record was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the catalog record was last updated."
+        }
+      },
+      "required": [
+        "id",
+        "isCustom",
+        "titleEn",
+        "titleId",
+        "category",
+        "order",
+        "updatedByUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/suggestions/{suggestionId}": {
+      "schema": { "$ref": "#/entities/Suggestion" },
+      "description": "Stores visitor feedback submitted from the Care-Toon Suggestion Box. Public create with strict schema validation; admin-only read, review update, and delete."
+    },
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Registry of authorized Care-Toon team administrators."
+    },
+    "/videoCatalog/{videoId}": {
+      "schema": { "$ref": "#/entities/VideoCatalogItem" },
+      "description": "Stores admin-managed playlist overrides and custom videos. Public read-only for visitors; writes strictly restricted to authorized verified admins."
+    }
+  }
+}

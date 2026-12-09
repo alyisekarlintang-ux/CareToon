@@ -4,6 +4,8 @@ import {
   Captions,
   FastForward,
   Film,
+  Gauge,
+  Lock,
   Pause,
   Pencil,
   Play,
@@ -16,31 +18,63 @@ import {
   VolumeX,
   X,
 } from 'lucide-react';
+import {
+  collection,
+  deleteDoc,
+  doc,
+  getDocs,
+  limit,
+  orderBy,
+  query,
+  serverTimestamp,
+  setDoc,
+  updateDoc,
+  where,
+  writeBatch,
+} from 'firebase/firestore';
 import { useLanguage } from '../context/LanguageContext';
+import { useUserSession } from '../context/UserSessionContext';
 import {
   EducationalVideo,
   extractYouTubeId,
   getVideoPlaylist,
   VideoSceneCue,
 } from '../data/careToonData';
+import {
+  db,
+  handleFirestoreError,
+  MAX_VIDEO_CATEGORY_LENGTH,
+  MAX_VIDEO_DIRECT_URL_LENGTH,
+  MAX_VIDEO_TITLE_LENGTH,
+  MAX_VIDEO_YOUTUBE_URL_LENGTH,
+  OperationType,
+} from '../firebase';
 
-interface VideoOverride {
-  title: string;
+interface DualLangVideoData {
+  titleEn?: string;
+  titleId?: string;
   category: string;
-  youtubeUrl?: string;
-  videoUrl?: string;
-  durationLabel?: string;
+  youtubeUrlEn?: string;
+  youtubeUrlId?: string;
+  videoUrlEn?: string;
+  videoUrlId?: string;
+  order?: number;
 }
 
-interface CustomVideoEntry extends VideoOverride {
+interface CustomVideoEntry extends DualLangVideoData {
   id: string;
+  order: number;
 }
 
-const OVERRIDES_STORAGE_KEY = 'caretoon_video_overrides_v1';
-const CUSTOM_VIDEOS_STORAGE_KEY = 'caretoon_custom_youtube_videos';
+const VIDEO_CATALOG_COLLECTION = 'videoCatalog';
+
+const PLAYBACK_RATES = [0.5, 0.75, 1, 1.25, 1.5, 2] as const;
 
 interface YTPlayerInstance {
   destroy: () => void;
+  setPlaybackRate?: (suggestedRate: number) => void;
+  mute?: () => void;
+  unMute?: () => void;
 }
 
 interface YTNamespace {
@@ -78,9 +112,7 @@ function isDirectVideoSource(url?: string): boolean {
   if (!url) return false;
   const trimmed = url.trim();
   return (
-    trimmed.startsWith('blob:') ||
-    trimmed.startsWith('data:video/') ||
-    trimmed.startsWith('/') ||
+    (trimmed.startsWith('/') && !trimmed.startsWith('//')) ||
     /^https?:\/\/.+\.(mp4|webm|ogg|mov)(\?.*)?$/i.test(trimmed)
   );
 }
@@ -133,7 +165,7 @@ function drawSceneIllustration(
   drawRoundedRect(ctx, charX - 46, charY - 12, 92, 92, 26);
   ctx.fill();
 
-  // White collar matching user's PMIK mascot
+  // White collar matching PMIK mascot
   ctx.fillStyle = '#FFFFFF';
   ctx.beginPath();
   ctx.moveTo(charX - 24, charY - 12);
@@ -174,7 +206,7 @@ function drawSceneIllustration(
   ctx.arc(charX, charY - 42, 34, 0, Math.PI * 2);
   ctx.fill();
 
-  // Short brown hair with side swoop matching user's PMIK mascot
+  // Short brown hair with side swoop
   ctx.fillStyle = '#7A4223';
   ctx.beginPath();
   ctx.arc(charX, charY - 50, 36, Math.PI * 0.95, Math.PI * 2.05);
@@ -261,43 +293,130 @@ function drawSceneIllustration(
   }
 }
 
+interface PlaybackSpeedButtonProps {
+  playbackRate: number;
+  onChangeRate: (rate: number) => void;
+  speedLabel: string;
+  ariaLabel: string;
+}
+
+function PlaybackSpeedButton({
+  playbackRate,
+  onChangeRate,
+  speedLabel,
+  ariaLabel,
+}: PlaybackSpeedButtonProps) {
+  const [open, setOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+
+    const handlePointerDown = (event: MouseEvent | TouchEvent) => {
+      if (menuRef.current && !menuRef.current.contains(event.target as Node)) {
+        setOpen(false);
+      }
+    };
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setOpen(false);
+      }
+    };
+
+    document.addEventListener('mousedown', handlePointerDown);
+    document.addEventListener('touchstart', handlePointerDown);
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown);
+      document.removeEventListener('touchstart', handlePointerDown);
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [open]);
+
+  return (
+    <div ref={menuRef} className="relative shrink-0">
+      <button
+        type="button"
+        onClick={() => setOpen((prev) => !prev)}
+        aria-expanded={open}
+        aria-haspopup="menu"
+        aria-label={`${ariaLabel} (${playbackRate}x)`}
+        title={`${speedLabel}: ${playbackRate}x`}
+        className={`inline-flex items-center justify-center h-10 w-10 rounded-xl transition-colors cursor-pointer ${
+          open
+            ? 'bg-[#2F5FB3] text-white shadow-xs'
+            : 'bg-[#EEF5FC] text-[#1F3A70] hover:bg-[#DCEBFA]'
+        }`}
+      >
+        <Gauge className="h-4.5 w-4.5" aria-hidden="true" />
+      </button>
+
+      {open && (
+        <div
+          role="menu"
+          aria-label={ariaLabel}
+          className="absolute bottom-full right-0 mb-2 w-28 rounded-2xl bg-white border border-[#C6DCF5] shadow-xl p-1.5 z-30"
+        >
+          <p className="px-2.5 py-1 text-[11px] font-bold text-[#4B638C]">
+            {speedLabel}
+          </p>
+          <div className="space-y-0.5">
+            {PLAYBACK_RATES.map((rate) => {
+              const isSelected = playbackRate === rate;
+              return (
+                <button
+                  key={rate}
+                  type="button"
+                  role="menuitemradio"
+                  aria-checked={isSelected}
+                  onClick={() => {
+                    onChangeRate(rate);
+                    setOpen(false);
+                  }}
+                  className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-xl font-mono text-xs font-bold tabular-nums transition-colors cursor-pointer ${
+                    isSelected
+                      ? 'bg-[#2F5FB3] text-white'
+                      : 'text-[#1F3A70] hover:bg-[#EEF5FC]'
+                  }`}
+                >
+                  <span>{rate}x</span>
+                  {isSelected && <span aria-hidden="true">✓</span>}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function VideoSection() {
   const { lang, t } = useLanguage();
-  const basePlaylist = getVideoPlaylist(lang);
+  const { isAdmin, isVisitorAdminEmail, adminUser, signInAdmin } = useUserSession();
+  const canEditPlaylist = isAdmin;
 
-  const [overrides, setOverrides] = useState<Record<string, VideoOverride>>(() => {
-    if (typeof window === 'undefined') return {};
-    try {
-      const raw = window.localStorage.getItem(OVERRIDES_STORAGE_KEY);
-      return raw ? JSON.parse(raw) : {};
-    } catch {
-      return {};
-    }
-  });
+  const basePlaylistEn = getVideoPlaylist('en');
+  const basePlaylistId = getVideoPlaylist('id');
+  const basePlaylist = lang === 'id' ? basePlaylistId : basePlaylistEn;
 
-  const [customEntries, setCustomEntries] = useState<CustomVideoEntry[]>(() => {
-    if (typeof window === 'undefined') return [];
-    try {
-      const raw = window.localStorage.getItem(CUSTOM_VIDEOS_STORAGE_KEY);
-      if (!raw) return [];
-      const parsed = JSON.parse(raw);
-      return Array.isArray(parsed) ? parsed : [];
-    } catch {
-      return [];
-    }
-  });
-
-  // In-memory object URLs for local files selected during this session
+  const [overrides, setOverrides] = useState<Record<string, DualLangVideoData>>({});
+  const [customEntries, setCustomEntries] = useState<CustomVideoEntry[]>([]);
   const [sessionBlobUrls, setSessionBlobUrls] = useState<Record<string, string>>({});
 
-  // Editor state inside Daftar Putar Video card ('add' | videoId | null)
+  // Inline editor state inside Daftar Putar Video card ('add' | videoId | null)
   const [editingTarget, setEditingTarget] = useState<string | null>(null);
-  const [formTitle, setFormTitle] = useState('');
+  const [formTitleEn, setFormTitleEn] = useState('');
+  const [formTitleId, setFormTitleId] = useState('');
   const [formCategory, setFormCategory] = useState('');
-  const [formMediaInput, setFormMediaInput] = useState('');
+  const [formMediaEn, setFormMediaEn] = useState('');
+  const [formMediaId, setFormMediaId] = useState('');
   const [pendingBlobUrl, setPendingBlobUrl] = useState('');
   const [pendingFileName, setPendingFileName] = useState('');
   const [formError, setFormError] = useState('');
+  const [isSavingEditor, setIsSavingEditor] = useState(false);
+  const [playlistActionError, setPlaylistActionError] = useState('');
 
   const playlist: (EducationalVideo & { isCustom?: boolean; isEdited?: boolean })[] = useMemo(() => {
     const mergedBase = basePlaylist.map((video) => {
@@ -305,18 +424,36 @@ export function VideoSection() {
       const blobOverride = sessionBlobUrls[video.id];
       if (!override && !blobOverride) return video;
 
-      const resolvedYt = override?.youtubeUrl ?? video.youtubeUrl;
-      const resolvedVideo = blobOverride ?? override?.videoUrl ?? video.videoUrl;
+      const resolvedTitle =
+        lang === 'id'
+          ? override?.titleId || override?.titleEn || video.title
+          : override?.titleEn || override?.titleId || video.title;
+
+      const resolvedYt =
+        lang === 'id'
+          ? override?.youtubeUrlId || override?.youtubeUrlEn || video.youtubeUrl
+          : override?.youtubeUrlEn || override?.youtubeUrlId || video.youtubeUrl;
+
+      const resolvedVideo =
+        blobOverride ||
+        (lang === 'id'
+          ? override?.videoUrlId || override?.videoUrlEn || video.videoUrl
+          : override?.videoUrlEn || override?.videoUrlId || video.videoUrl);
+
       const hasCustomMedia = Boolean(extractYouTubeId(resolvedYt) || resolvedVideo);
 
       return {
         ...video,
-        title: override?.title || video.title,
+        title: resolvedTitle,
         category: override?.category || video.category,
         youtubeUrl: resolvedYt,
         videoUrl: resolvedVideo,
-        durationLabel: hasCustomMedia ? (extractYouTubeId(resolvedYt) ? 'YouTube' : 'Video') : video.durationLabel,
-        summary: override?.youtubeUrl || override?.videoUrl || video.summary,
+        durationLabel: hasCustomMedia
+          ? extractYouTubeId(resolvedYt)
+            ? 'YouTube'
+            : 'Video'
+          : video.durationLabel,
+        summary: resolvedYt || resolvedVideo || video.summary,
         isEdited: true,
       };
     });
@@ -324,24 +461,40 @@ export function VideoSection() {
     const mappedCustom: (EducationalVideo & { isCustom?: boolean; isEdited?: boolean })[] =
       customEntries.map((entry) => {
         const blobUrl = sessionBlobUrls[entry.id];
-        const videoUrl = blobUrl ?? entry.videoUrl;
-        const ytId = extractYouTubeId(entry.youtubeUrl);
+        const resolvedTitle =
+          lang === 'id'
+            ? entry.titleId || entry.titleEn || t.videos.customBadge
+            : entry.titleEn || entry.titleId || t.videos.customBadge;
+
+        const resolvedYt =
+          lang === 'id'
+            ? entry.youtubeUrlId || entry.youtubeUrlEn
+            : entry.youtubeUrlEn || entry.youtubeUrlId;
+
+        const resolvedVideo =
+          blobUrl ||
+          (lang === 'id'
+            ? entry.videoUrlId || entry.videoUrlEn
+            : entry.videoUrlEn || entry.videoUrlId);
+
+        const ytId = extractYouTubeId(resolvedYt);
+
         return {
           id: entry.id,
-          title: entry.title,
+          title: resolvedTitle,
           category: entry.category || t.videos.customBadge,
-          youtubeUrl: entry.youtubeUrl,
-          videoUrl,
+          youtubeUrl: resolvedYt,
+          videoUrl: resolvedVideo,
           durationSeconds: 0,
           durationLabel: ytId ? 'YouTube' : 'Video',
-          summary: entry.youtubeUrl || entry.videoUrl || entry.title,
+          summary: resolvedYt || resolvedVideo || resolvedTitle,
           accentColor: '#2F5FB3',
           isCustom: true,
           scenes: [
             {
               timeStart: 0,
-              title: entry.title,
-              caption: entry.youtubeUrl || entry.title,
+              title: resolvedTitle,
+              caption: resolvedYt || resolvedTitle,
               visualType: 'welcome',
             },
           ],
@@ -349,14 +502,15 @@ export function VideoSection() {
       });
 
     return [...mergedBase, ...mappedCustom];
-  }, [basePlaylist, overrides, customEntries, sessionBlobUrls, t.videos.customBadge]);
+  }, [basePlaylist, overrides, customEntries, sessionBlobUrls, lang, t.videos.customBadge]);
 
   const [activeIndex, setActiveIndex] = useState(0);
   const [isPlaying, setIsPlaying] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
   const [autoplayNext, setAutoplayNext] = useState(true);
   const [showCaptions, setShowCaptions] = useState(true);
-  const [isMuted, setIsMuted] = useState(true);
+  const [isMuted, setIsMuted] = useState(false);
+  const [playbackRate, setPlaybackRate] = useState<number>(1);
   const [upNextCountdown, setUpNextCountdown] = useState<number | null>(null);
   const [ytApiReady, setYtApiReady] = useState(
     typeof window !== 'undefined' && Boolean(window.YT?.Player)
@@ -364,38 +518,88 @@ export function VideoSection() {
   const [failedThumbIds, setFailedThumbIds] = useState<Record<string, boolean>>({});
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const videoElRef = useRef<HTMLVideoElement | null>(null);
   const ytContainerRef = useRef<HTMLDivElement | null>(null);
   const ytPlayerRef = useRef<YTPlayerInstance | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const autoplayNextRef = useRef(autoplayNext);
   autoplayNextRef.current = autoplayNext;
+  const playbackRateRef = useRef(playbackRate);
+  playbackRateRef.current = playbackRate;
+  const isMutedRef = useRef(isMuted);
+  isMutedRef.current = isMuted;
 
   const safeActiveIndex = activeIndex < playlist.length ? activeIndex : 0;
   const activeVideo = playlist[safeActiveIndex];
   const activeYouTubeId = extractYouTubeId(activeVideo.youtubeUrl);
-  const activeDirectVideoUrl = !activeYouTubeId && activeVideo.videoUrl ? activeVideo.videoUrl : null;
+  const activeDirectVideoUrl =
+    !activeYouTubeId && activeVideo.videoUrl ? activeVideo.videoUrl : null;
 
   const currentScene =
     [...activeVideo.scenes].reverse().find((s) => currentTime >= s.timeStart) ??
     activeVideo.scenes[0];
 
+  // Close editor immediately if admin signs out
   useEffect(() => {
-    if (typeof window === 'undefined') return;
-    try {
-      window.localStorage.setItem(OVERRIDES_STORAGE_KEY, JSON.stringify(overrides));
-    } catch {
-      // Ignore storage errors
+    if (!canEditPlaylist) {
+      setEditingTarget(null);
+      setPlaylistActionError('');
     }
-  }, [overrides]);
+  }, [canEditPlaylist]);
 
+  // One-time bounded read of Firestore video catalog (read-only for visitors)
   useEffect(() => {
-    if (typeof window === 'undefined') return;
-    try {
-      window.localStorage.setItem(CUSTOM_VIDEOS_STORAGE_KEY, JSON.stringify(customEntries));
-    } catch {
-      // Ignore storage errors
+    let cancelled = false;
+    async function loadCatalog() {
+      try {
+        const catalogQuery = query(
+          collection(db, VIDEO_CATALOG_COLLECTION),
+          where('order', '>=', 0),
+          orderBy('order', 'asc'),
+          limit(50)
+        );
+        const snapshot = await getDocs(catalogQuery);
+        if (cancelled) return;
+
+        const nextOverrides: Record<string, DualLangVideoData> = {};
+        const nextCustom: CustomVideoEntry[] = [];
+
+        snapshot.docs.forEach((docSnap) => {
+          const data = docSnap.data();
+          const id = typeof data.id === 'string' && data.id ? data.id : docSnap.id;
+          const entry: DualLangVideoData = {
+            titleEn: typeof data.titleEn === 'string' ? data.titleEn : '',
+            titleId: typeof data.titleId === 'string' ? data.titleId : '',
+            category: typeof data.category === 'string' ? data.category : '',
+            youtubeUrlEn: typeof data.youtubeUrlEn === 'string' && data.youtubeUrlEn ? data.youtubeUrlEn : undefined,
+            youtubeUrlId: typeof data.youtubeUrlId === 'string' && data.youtubeUrlId ? data.youtubeUrlId : undefined,
+            videoUrlEn: typeof data.videoUrlEn === 'string' && data.videoUrlEn ? data.videoUrlEn : undefined,
+            videoUrlId: typeof data.videoUrlId === 'string' && data.videoUrlId ? data.videoUrlId : undefined,
+            order: typeof data.order === 'number' ? data.order : 0,
+          };
+          if (data.isCustom === true) {
+            nextCustom.push({ id, ...entry, order: entry.order ?? 100 });
+          } else {
+            nextOverrides[id] = entry;
+          }
+        });
+
+        setOverrides(nextOverrides);
+        setCustomEntries(nextCustom);
+      } catch (error) {
+        try {
+          handleFirestoreError(error, OperationType.LIST, VIDEO_CATALOG_COLLECTION);
+        } catch {
+          // Non-fatal fallback to built-in playlist when offline/blocked
+        }
+      }
     }
-  }, [customEntries]);
+
+    void loadCatalog();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     if (!activeYouTubeId || typeof window === 'undefined') return;
@@ -449,6 +653,18 @@ export function VideoSection() {
         playsinline: 1,
       },
       events: {
+        onReady: () => {
+          try {
+            ytPlayerRef.current?.setPlaybackRate?.(playbackRateRef.current);
+            if (isMutedRef.current) {
+              ytPlayerRef.current?.mute?.();
+            } else {
+              ytPlayerRef.current?.unMute?.();
+            }
+          } catch {
+            // Ignore unsupported player API calls
+          }
+        },
         onStateChange: (event) => {
           const endedState = window.YT?.PlayerState?.ENDED ?? 0;
           if (event.data === endedState) {
@@ -472,6 +688,32 @@ export function VideoSection() {
       }
     };
   }, [activeYouTubeId, ytApiReady]);
+
+  useEffect(() => {
+    if (videoElRef.current) {
+      videoElRef.current.playbackRate = playbackRate;
+    }
+    try {
+      ytPlayerRef.current?.setPlaybackRate?.(playbackRate);
+    } catch {
+      // Ignore unsupported playbackRate calls
+    }
+  }, [playbackRate, activeDirectVideoUrl]);
+
+  useEffect(() => {
+    if (videoElRef.current) {
+      videoElRef.current.muted = isMuted;
+    }
+    try {
+      if (isMuted) {
+        ytPlayerRef.current?.mute?.();
+      } else {
+        ytPlayerRef.current?.unMute?.();
+      }
+    } catch {
+      // Ignore unsupported mute calls
+    }
+  }, [isMuted, activeDirectVideoUrl]);
 
   const playChime = () => {
     if (isMuted || typeof window === 'undefined') return;
@@ -501,7 +743,7 @@ export function VideoSection() {
     if (activeYouTubeId || activeDirectVideoUrl || !isPlaying || upNextCountdown !== null) return;
     const interval = window.setInterval(() => {
       setCurrentTime((prev) => {
-        const next = prev + 0.1;
+        const next = prev + 0.1 * playbackRate;
         if (next >= activeVideo.durationSeconds) {
           setIsPlaying(false);
           if (autoplayNext) {
@@ -517,6 +759,7 @@ export function VideoSection() {
     activeYouTubeId,
     activeDirectVideoUrl,
     isPlaying,
+    playbackRate,
     activeVideo.durationSeconds,
     autoplayNext,
     upNextCountdown,
@@ -578,144 +821,296 @@ export function VideoSection() {
   };
 
   const openEditorForItem = (video: EducationalVideo) => {
+    if (!canEditPlaylist) return;
+    const override = overrides[video.id];
+    const custom = customEntries.find((c) => c.id === video.id);
+    const baseEn = basePlaylistEn.find((b) => b.id === video.id);
+    const baseId = basePlaylistId.find((b) => b.id === video.id);
+
     setEditingTarget(video.id);
-    setFormTitle(video.title);
-    setFormCategory(video.category);
-    setFormMediaInput(video.youtubeUrl || video.videoUrl || '');
+    setFormTitleEn(override?.titleEn || custom?.titleEn || baseEn?.title || video.title);
+    setFormTitleId(override?.titleId || custom?.titleId || baseId?.title || video.title);
+    setFormCategory(override?.category || custom?.category || video.category);
+    setFormMediaEn(
+      override?.youtubeUrlEn ||
+        override?.videoUrlEn ||
+        custom?.youtubeUrlEn ||
+        custom?.videoUrlEn ||
+        baseEn?.youtubeUrl ||
+        baseEn?.videoUrl ||
+        ''
+    );
+    setFormMediaId(
+      override?.youtubeUrlId ||
+        override?.videoUrlId ||
+        custom?.youtubeUrlId ||
+        custom?.videoUrlId ||
+        baseId?.youtubeUrl ||
+        baseId?.videoUrl ||
+        ''
+    );
     setPendingBlobUrl('');
     setPendingFileName('');
     setFormError('');
   };
 
   const openAddEditor = () => {
+    if (!canEditPlaylist) return;
     setEditingTarget('add');
-    setFormTitle('');
+    setFormTitleEn('');
+    setFormTitleId('');
     setFormCategory('');
-    setFormMediaInput('');
+    setFormMediaEn('');
+    setFormMediaId('');
     setPendingBlobUrl('');
     setPendingFileName('');
     setFormError('');
   };
 
   const handleFileChange = (e: ChangeEvent<HTMLInputElement>) => {
+    if (!canEditPlaylist) return;
     const file = e.target.files?.[0];
     if (!file) return;
     const blobUrl = URL.createObjectURL(file);
     setPendingBlobUrl(blobUrl);
     setPendingFileName(file.name);
-    if (!formTitle.trim()) {
-      setFormTitle(file.name.replace(/\.[^/.]+$/, ''));
+    if (!formTitleEn.trim() && !formTitleId.trim()) {
+      const cleanName = file.name.replace(/\.[^/.]+$/, '').slice(0, MAX_VIDEO_TITLE_LENGTH);
+      setFormTitleEn(cleanName);
+      setFormTitleId(cleanName);
     }
     setFormError('');
   };
 
-  const handleSaveEditor = (e: FormEvent) => {
+  const handleSaveEditor = async (e: FormEvent) => {
     e.preventDefault();
-    const trimmedTitle = formTitle.trim();
-    const trimmedMedia = formMediaInput.trim();
+    if (!canEditPlaylist || !adminUser) return;
 
-    if (!trimmedTitle) {
+    const rawTitleEn = formTitleEn.trim().slice(0, MAX_VIDEO_TITLE_LENGTH);
+    const rawTitleId = formTitleId.trim().slice(0, MAX_VIDEO_TITLE_LENGTH);
+    const mediaEn = formMediaEn.trim();
+    const mediaId = formMediaId.trim();
+
+    if (!rawTitleEn && !rawTitleId) {
       setFormError(t.videos.missingTitle);
       return;
     }
 
-    const ytId = extractYouTubeId(trimmedMedia);
-    const isDirectUrl = isDirectVideoSource(trimmedMedia);
+    const ytEn = extractYouTubeId(mediaEn);
+    const ytId = extractYouTubeId(mediaId);
+    const directEn = !ytEn && isDirectVideoSource(mediaEn) ? mediaEn.slice(0, MAX_VIDEO_DIRECT_URL_LENGTH) : '';
+    const directId = !ytId && isDirectVideoSource(mediaId) ? mediaId.slice(0, MAX_VIDEO_DIRECT_URL_LENGTH) : '';
 
-    if (!pendingBlobUrl && !ytId && !isDirectUrl) {
+    const hasEnValid = Boolean(ytEn || directEn);
+    const hasIdValid = Boolean(ytId || directId);
+
+    if (!pendingBlobUrl && !hasEnValid && !hasIdValid) {
       setFormError(t.videos.invalidMediaSource);
       return;
     }
 
-    if (editingTarget === 'add') {
-      const newId = `custom-${Date.now()}`;
-      const newEntry: CustomVideoEntry = {
-        id: newId,
-        title: trimmedTitle,
-        category: formCategory.trim() || t.videos.customBadge,
-        youtubeUrl: ytId ? trimmedMedia : undefined,
-        videoUrl: !ytId && isDirectUrl ? trimmedMedia : undefined,
-      };
-      if (pendingBlobUrl) {
-        setSessionBlobUrls((prev) => ({ ...prev, [newId]: pendingBlobUrl }));
-      }
-      const nextIndex = playlist.length;
-      setCustomEntries((prev) => [...prev, newEntry]);
-      setActiveIndex(nextIndex);
-    } else if (editingTarget) {
-      const targetId = editingTarget;
-      const targetIndex = playlist.findIndex((v) => v.id === targetId);
-      const isCustom = customEntries.some((c) => c.id === targetId);
+    const titleEn = rawTitleEn || rawTitleId;
+    const titleId = rawTitleId || rawTitleEn;
+    const category = (formCategory.trim() || t.videos.customBadge).slice(0, MAX_VIDEO_CATEGORY_LENGTH);
+    const youtubeUrlEn = ytEn ? mediaEn.slice(0, MAX_VIDEO_YOUTUBE_URL_LENGTH) : '';
+    const youtubeUrlId = ytId ? mediaId.slice(0, MAX_VIDEO_YOUTUBE_URL_LENGTH) : '';
 
-      if (pendingBlobUrl) {
-        setSessionBlobUrls((prev) => ({ ...prev, [targetId]: pendingBlobUrl }));
-      } else {
-        setSessionBlobUrls((prev) => {
-          const copy = { ...prev };
-          delete copy[targetId];
-          return copy;
-        });
-      }
+    const localPayload: DualLangVideoData = {
+      titleEn,
+      titleId,
+      category,
+      youtubeUrlEn: youtubeUrlEn || undefined,
+      youtubeUrlId: youtubeUrlId || undefined,
+      videoUrlEn: directEn || undefined,
+      videoUrlId: directId || undefined,
+    };
 
-      if (isCustom) {
-        setCustomEntries((prev) =>
-          prev.map((item) =>
-            item.id === targetId
-              ? {
-                  ...item,
-                  title: trimmedTitle,
-                  category: formCategory.trim() || item.category,
-                  youtubeUrl: ytId ? trimmedMedia : undefined,
-                  videoUrl: !ytId && isDirectUrl ? trimmedMedia : undefined,
-                }
-              : item
-          )
-        );
-      } else {
-        setOverrides((prev) => ({
-          ...prev,
-          [targetId]: {
-            title: trimmedTitle,
-            category: formCategory.trim() || t.videos.customBadge,
-            youtubeUrl: ytId ? trimmedMedia : undefined,
-            videoUrl: !ytId && isDirectUrl ? trimmedMedia : undefined,
-          },
-        }));
-      }
+    const hasPersistableMedia = hasEnValid || hasIdValid;
 
-      if (targetIndex >= 0) {
-        setActiveIndex(targetIndex);
-      }
-    }
-
-    setEditingTarget(null);
-    setUpNextCountdown(null);
-    setCurrentTime(0);
-    setIsPlaying(true);
+    setIsSavingEditor(true);
     setFormError('');
+
+    try {
+      if (editingTarget === 'add') {
+        const newId = `custom-${Date.now()}`;
+        const nextOrder = Math.min(
+          1000,
+          customEntries.reduce((max, item) => Math.max(max, item.order), 99) + 1
+        );
+
+        if (hasPersistableMedia) {
+          await setDoc(doc(db, VIDEO_CATALOG_COLLECTION, newId), {
+            id: newId,
+            isCustom: true,
+            titleEn,
+            titleId,
+            category,
+            youtubeUrlEn,
+            youtubeUrlId,
+            videoUrlEn: directEn,
+            videoUrlId: directId,
+            order: nextOrder,
+            updatedByUid: adminUser.uid,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+        }
+
+        if (pendingBlobUrl) {
+          setSessionBlobUrls((prev) => ({ ...prev, [newId]: pendingBlobUrl }));
+        }
+        const nextIndex = playlist.length;
+        setCustomEntries((prev) => [...prev, { id: newId, order: nextOrder, ...localPayload }]);
+        setActiveIndex(nextIndex);
+      } else if (editingTarget) {
+        const targetId = editingTarget;
+        const targetIndex = playlist.findIndex((v) => v.id === targetId);
+        const existingCustom = customEntries.find((c) => c.id === targetId);
+        const existingOverride = overrides[targetId];
+        const baseIndex = Math.max(
+          0,
+          basePlaylistEn.findIndex((b) => b.id === targetId)
+        );
+        const resolvedOrder = existingCustom?.order ?? existingOverride?.order ?? baseIndex;
+
+        if (hasPersistableMedia) {
+          const docRef = doc(db, VIDEO_CATALOG_COLLECTION, targetId);
+          if (existingCustom || existingOverride) {
+            await updateDoc(docRef, {
+              titleEn,
+              titleId,
+              category,
+              youtubeUrlEn,
+              youtubeUrlId,
+              videoUrlEn: directEn,
+              videoUrlId: directId,
+              order: resolvedOrder,
+              updatedByUid: adminUser.uid,
+              updatedAt: serverTimestamp(),
+            });
+          } else {
+            await setDoc(docRef, {
+              id: targetId,
+              isCustom: false,
+              titleEn,
+              titleId,
+              category,
+              youtubeUrlEn,
+              youtubeUrlId,
+              videoUrlEn: directEn,
+              videoUrlId: directId,
+              order: resolvedOrder,
+              updatedByUid: adminUser.uid,
+              createdAt: serverTimestamp(),
+              updatedAt: serverTimestamp(),
+            });
+          }
+        }
+
+        if (pendingBlobUrl) {
+          setSessionBlobUrls((prev) => ({ ...prev, [targetId]: pendingBlobUrl }));
+        } else {
+          setSessionBlobUrls((prev) => {
+            const copy = { ...prev };
+            delete copy[targetId];
+            return copy;
+          });
+        }
+
+        if (existingCustom) {
+          setCustomEntries((prev) =>
+            prev.map((item) =>
+              item.id === targetId ? { ...item, order: resolvedOrder, ...localPayload } : item
+            )
+          );
+        } else {
+          setOverrides((prev) => ({
+            ...prev,
+            [targetId]: { ...localPayload, order: resolvedOrder },
+          }));
+        }
+
+        if (targetIndex >= 0) {
+          setActiveIndex(targetIndex);
+        }
+      }
+
+      setEditingTarget(null);
+      setUpNextCountdown(null);
+      setCurrentTime(0);
+      setIsPlaying(true);
+      setFormError('');
+    } catch (error) {
+      setFormError(t.videos.saveError);
+      try {
+        handleFirestoreError(error, OperationType.WRITE, VIDEO_CATALOG_COLLECTION);
+      } catch {
+        // Preserves inline UI feedback while emitting structured FirestoreErrorInfo
+      }
+    } finally {
+      setIsSavingEditor(false);
+    }
   };
 
-  const handleRemoveCustomVideo = (id: string, indexInPlaylist: number) => {
-    setCustomEntries((prev) => prev.filter((item) => item.id !== id));
-    if (safeActiveIndex === indexInPlaylist) {
+  const handleRemoveCustomVideo = async (id: string, indexInPlaylist: number) => {
+    if (!canEditPlaylist) return;
+    setPlaylistActionError('');
+    try {
+      await deleteDoc(doc(db, VIDEO_CATALOG_COLLECTION, id));
+      setCustomEntries((prev) => prev.filter((item) => item.id !== id));
+      setSessionBlobUrls((prev) => {
+        const copy = { ...prev };
+        delete copy[id];
+        return copy;
+      });
+      if (safeActiveIndex === indexInPlaylist) {
+        setActiveIndex(0);
+        setCurrentTime(0);
+        setIsPlaying(false);
+        setUpNextCountdown(null);
+      } else if (safeActiveIndex > indexInPlaylist) {
+        setActiveIndex((prev) => Math.max(0, prev - 1));
+      }
+    } catch (error) {
+      setPlaylistActionError(t.videos.saveError);
+      try {
+        handleFirestoreError(error, OperationType.DELETE, `${VIDEO_CATALOG_COLLECTION}/${id}`);
+      } catch {
+        // Logged structured FirestoreErrorInfo
+      }
+    }
+  };
+
+  const handleResetAllCustomizations = async () => {
+    if (!canEditPlaylist) return;
+    setPlaylistActionError('');
+    try {
+      const idsToDelete = Array.from(
+        new Set([...Object.keys(overrides), ...customEntries.map((c) => c.id)])
+      );
+      if (idsToDelete.length > 0) {
+        const batch = writeBatch(db);
+        idsToDelete.forEach((id) => {
+          batch.delete(doc(db, VIDEO_CATALOG_COLLECTION, id));
+        });
+        await batch.commit();
+      }
+      setOverrides({});
+      setCustomEntries([]);
+      setSessionBlobUrls({});
+      setEditingTarget(null);
       setActiveIndex(0);
       setCurrentTime(0);
       setIsPlaying(false);
       setUpNextCountdown(null);
-    } else if (safeActiveIndex > indexInPlaylist) {
-      setActiveIndex((prev) => Math.max(0, prev - 1));
+    } catch (error) {
+      setPlaylistActionError(t.videos.saveError);
+      try {
+        handleFirestoreError(error, OperationType.DELETE, VIDEO_CATALOG_COLLECTION);
+      } catch {
+        // Logged structured FirestoreErrorInfo
+      }
     }
-  };
-
-  const handleResetAllCustomizations = () => {
-    setOverrides({});
-    setCustomEntries([]);
-    setSessionBlobUrls({});
-    setEditingTarget(null);
-    setActiveIndex(0);
-    setCurrentTime(0);
-    setIsPlaying(false);
-    setUpNextCountdown(null);
   };
 
   const hasAnyCustomizations =
@@ -803,11 +1198,21 @@ export function VideoSection() {
                 )
               ) : activeDirectVideoUrl ? (
                 <video
+                  ref={videoElRef}
                   key={activeDirectVideoUrl}
                   src={activeDirectVideoUrl}
                   controls
                   playsInline
+                  muted={isMuted}
                   autoPlay={isPlaying}
+                  onLoadedMetadata={(e) => {
+                    e.currentTarget.playbackRate = playbackRate;
+                    e.currentTarget.muted = isMuted;
+                  }}
+                  onPlay={(e) => {
+                    e.currentTarget.playbackRate = playbackRate;
+                    e.currentTarget.muted = isMuted;
+                  }}
                   onEnded={() => {
                     setIsPlaying(false);
                     if (autoplayNext) {
@@ -946,13 +1351,20 @@ export function VideoSection() {
                       </button>
                     </div>
 
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <PlaybackSpeedButton
+                        playbackRate={playbackRate}
+                        onChangeRate={setPlaybackRate}
+                        speedLabel={t.videos.speedLabel}
+                        ariaLabel={t.videos.speedAriaLabel}
+                      />
+
                       <button
                         type="button"
                         onClick={() => setShowCaptions((prev) => !prev)}
                         aria-pressed={showCaptions}
                         aria-label={t.videos.toggleCaptionsLabel}
-                        className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
+                        className={`inline-flex items-center gap-1.5 h-10 px-3 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
                           showCaptions
                             ? 'bg-[#BFE8D6] text-[#14533D]'
                             : 'bg-[#EEF5FC] text-[#4A628D]'
@@ -967,12 +1379,17 @@ export function VideoSection() {
                         onClick={() => setIsMuted((prev) => !prev)}
                         aria-pressed={!isMuted}
                         aria-label={isMuted ? t.videos.enableAudioLabel : t.videos.muteAudioLabel}
-                        className="inline-flex items-center justify-center h-9 w-9 rounded-xl bg-[#EEF5FC] text-[#1F3A70] hover:bg-[#DCEBFA] transition-colors cursor-pointer"
+                        title={isMuted ? t.videos.enableAudioLabel : t.videos.muteAudioLabel}
+                        className={`inline-flex items-center justify-center h-10 w-10 rounded-xl transition-colors cursor-pointer ${
+                          isMuted
+                            ? 'bg-[#FFE5D6]/80 text-[#8A3412] hover:bg-[#FFD4BC]'
+                            : 'bg-[#EEF5FC] text-[#1F3A70] hover:bg-[#DCEBFA]'
+                        }`}
                       >
                         {isMuted ? (
-                          <VolumeX className="h-4 w-4" />
+                          <VolumeX className="h-4.5 w-4.5" aria-hidden="true" />
                         ) : (
-                          <Volume2 className="h-4 w-4" />
+                          <Volume2 className="h-4.5 w-4.5" aria-hidden="true" />
                         )}
                       </button>
                     </div>
@@ -983,14 +1400,43 @@ export function VideoSection() {
                   <span className="text-xs font-bold text-[#2F5FB3]">
                     {activeYouTubeId ? t.videos.youtubeSourceLabel : t.videos.localVideoLabel}
                   </span>
-                  <button
-                    type="button"
-                    onClick={handleSkipNext}
-                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#EEF5FC] text-[#1F3A70] text-sm font-bold hover:bg-[#DCEBFA] transition-colors cursor-pointer"
-                  >
-                    <SkipForward className="h-4 w-4" aria-hidden="true" />
-                    {t.videos.next}
-                  </button>
+
+                  <div className="flex items-center gap-2">
+                    <PlaybackSpeedButton
+                      playbackRate={playbackRate}
+                      onChangeRate={setPlaybackRate}
+                      speedLabel={t.videos.speedLabel}
+                      ariaLabel={t.videos.speedAriaLabel}
+                    />
+
+                    <button
+                      type="button"
+                      onClick={() => setIsMuted((prev) => !prev)}
+                      aria-pressed={!isMuted}
+                      aria-label={isMuted ? t.videos.enableAudioLabel : t.videos.muteAudioLabel}
+                      title={isMuted ? t.videos.enableAudioLabel : t.videos.muteAudioLabel}
+                      className={`inline-flex items-center justify-center h-10 w-10 rounded-xl transition-colors cursor-pointer ${
+                        isMuted
+                          ? 'bg-[#FFE5D6]/80 text-[#8A3412] hover:bg-[#FFD4BC]'
+                          : 'bg-[#EEF5FC] text-[#1F3A70] hover:bg-[#DCEBFA]'
+                      }`}
+                    >
+                      {isMuted ? (
+                        <VolumeX className="h-4.5 w-4.5" aria-hidden="true" />
+                      ) : (
+                        <Volume2 className="h-4.5 w-4.5" aria-hidden="true" />
+                      )}
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={handleSkipNext}
+                      className="inline-flex items-center gap-1.5 h-10 px-4 rounded-xl bg-[#EEF5FC] text-[#1F3A70] text-sm font-bold hover:bg-[#DCEBFA] transition-colors cursor-pointer whitespace-nowrap"
+                    >
+                      <SkipForward className="h-4 w-4 shrink-0" aria-hidden="true" />
+                      <span>{t.videos.next}</span>
+                    </button>
+                  </div>
                 </div>
               )}
 
@@ -1028,65 +1474,162 @@ export function VideoSection() {
                   {playlist.length} {t.videos.videoCountSuffix}
                 </span>
 
-                <button
-                  type="button"
-                  onClick={openAddEditor}
-                  aria-label={t.videos.addVideoBtn}
-                  title={t.videos.addVideoBtn}
-                  className="h-7 w-7 rounded-lg bg-[#FFC93C] text-[#1F3A70] hover:bg-[#FFD35C] flex items-center justify-center transition-colors cursor-pointer"
-                >
-                  <Plus className="h-4 w-4" />
-                </button>
+                {canEditPlaylist ? (
+                  <>
+                    <button
+                      type="button"
+                      onClick={openAddEditor}
+                      aria-label={t.videos.addVideoBtn}
+                      title={t.videos.addVideoBtn}
+                      className="h-7 w-7 rounded-lg bg-[#FFC93C] text-[#1F3A70] hover:bg-[#FFD35C] flex items-center justify-center transition-colors cursor-pointer"
+                    >
+                      <Plus className="h-4 w-4" />
+                    </button>
 
-                {hasAnyCustomizations && (
-                  <button
-                    type="button"
-                    onClick={handleResetAllCustomizations}
-                    className="px-2 py-1 rounded-lg bg-[#EEF5FC] text-[11px] font-bold text-[#2F5FB3] hover:bg-[#DCEBFA] transition-colors cursor-pointer"
-                  >
-                    {t.videos.resetPlaylistBtn}
-                  </button>
+                    {hasAnyCustomizations && (
+                      <button
+                        type="button"
+                        onClick={handleResetAllCustomizations}
+                        className="px-2 py-1 rounded-lg bg-[#EEF5FC] text-[11px] font-bold text-[#2F5FB3] hover:bg-[#DCEBFA] transition-colors cursor-pointer"
+                      >
+                        {t.videos.resetPlaylistBtn}
+                      </button>
+                    )}
+                  </>
+                ) : (
+                  isVisitorAdminEmail && (
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        setPlaylistActionError('');
+                        const ok = await signInAdmin();
+                        if (!ok) {
+                          setPlaylistActionError(t.profile.adminAuthError);
+                        }
+                      }}
+                      title={t.videos.verifyAdminBtn}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#EEF5FC] border border-[#C6DAF2] text-[11px] font-bold text-[#2F5FB3] hover:bg-[#DCEBFA] transition-colors cursor-pointer"
+                    >
+                      <Lock className="h-3 w-3" aria-hidden="true" />
+                      <span>{t.videos.verifyAdminBtn}</span>
+                    </button>
+                  )
                 )}
               </div>
             </div>
 
-            {/* Inline Replace / Add Video Form inside Playlist Card */}
-            {editingTarget && (
+            {playlistActionError && (
+              <p role="alert" className="mb-3 px-1 text-xs font-semibold text-[#B42318]">
+                {playlistActionError}
+              </p>
+            )}
+
+            {/* Inline Dual-Language Replace / Add Video Form (Admin Only) */}
+            {canEditPlaylist && editingTarget && (
               <form
                 onSubmit={handleSaveEditor}
                 noValidate
                 className="mb-4 rounded-2xl bg-[#EEF5FC] border border-[#BBD4F2] p-3.5 space-y-3"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <p className="font-display text-sm font-extrabold text-[#1F3A70]">
-                    {editingTarget === 'add' ? t.videos.addFormTitle : t.videos.replaceFormTitle}
-                  </p>
+                  <div>
+                    <p className="font-display text-sm font-extrabold text-[#1F3A70]">
+                      {editingTarget === 'add' ? t.videos.addFormTitle : t.videos.replaceFormTitle}
+                    </p>
+                    <p className="text-[11px] text-[#364F7B]">{t.videos.dualLangHint}</p>
+                  </div>
                   <button
                     type="button"
                     onClick={() => setEditingTarget(null)}
                     aria-label={t.videos.cancelAddBtn}
-                    className="h-7 w-7 rounded-lg bg-white text-[#1F3A70] hover:bg-[#DCEBFA] flex items-center justify-center cursor-pointer"
+                    className="h-7 w-7 rounded-lg bg-white text-[#1F3A70] hover:bg-[#DCEBFA] flex items-center justify-center cursor-pointer shrink-0"
                   >
                     <X className="h-3.5 w-3.5" />
                   </button>
                 </div>
 
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <div>
+                    <label
+                      htmlFor="playlist-edit-title-en"
+                      className="block text-[11px] font-bold text-[#1F3A70] mb-1"
+                    >
+                      {t.videos.videoTitleEnLabel}
+                    </label>
+                    <input
+                      id="playlist-edit-title-en"
+                      type="text"
+                      maxLength={MAX_VIDEO_TITLE_LENGTH}
+                      value={formTitleEn}
+                      onChange={(e) => {
+                        setFormTitleEn(e.target.value);
+                        if (formError) setFormError('');
+                      }}
+                      placeholder={t.videos.videoTitlePlaceholder}
+                      className="w-full rounded-xl bg-white border border-[#C6DAF2] px-3 py-2 text-xs text-[#1F3A70]"
+                    />
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="playlist-edit-title-id"
+                      className="block text-[11px] font-bold text-[#1F3A70] mb-1"
+                    >
+                      {t.videos.videoTitleIdLabel}
+                    </label>
+                    <input
+                      id="playlist-edit-title-id"
+                      type="text"
+                      maxLength={MAX_VIDEO_TITLE_LENGTH}
+                      value={formTitleId}
+                      onChange={(e) => {
+                        setFormTitleId(e.target.value);
+                        if (formError) setFormError('');
+                      }}
+                      placeholder={t.videos.videoTitlePlaceholder}
+                      className="w-full rounded-xl bg-white border border-[#C6DAF2] px-3 py-2 text-xs text-[#1F3A70]"
+                    />
+                  </div>
+                </div>
+
                 <div>
                   <label
-                    htmlFor="playlist-edit-title"
+                    htmlFor="playlist-edit-url-en"
                     className="block text-[11px] font-bold text-[#1F3A70] mb-1"
                   >
-                    {t.videos.videoTitleLabel}
+                    {t.videos.videoUrlEnLabel}
                   </label>
                   <input
-                    id="playlist-edit-title"
+                    id="playlist-edit-url-en"
                     type="text"
-                    value={formTitle}
+                    maxLength={MAX_VIDEO_DIRECT_URL_LENGTH}
+                    value={formMediaEn}
                     onChange={(e) => {
-                      setFormTitle(e.target.value);
+                      setFormMediaEn(e.target.value);
                       if (formError) setFormError('');
                     }}
-                    placeholder={t.videos.videoTitlePlaceholder}
+                    placeholder={t.videos.videoUrlOrYoutubePlaceholder}
+                    className="w-full rounded-xl bg-white border border-[#C6DAF2] px-3 py-2 text-xs text-[#1F3A70]"
+                  />
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="playlist-edit-url-id"
+                    className="block text-[11px] font-bold text-[#1F3A70] mb-1"
+                  >
+                    {t.videos.videoUrlIdLabel}
+                  </label>
+                  <input
+                    id="playlist-edit-url-id"
+                    type="text"
+                    maxLength={MAX_VIDEO_DIRECT_URL_LENGTH}
+                    value={formMediaId}
+                    onChange={(e) => {
+                      setFormMediaId(e.target.value);
+                      if (formError) setFormError('');
+                    }}
+                    placeholder={t.videos.videoUrlOrYoutubePlaceholder}
                     className="w-full rounded-xl bg-white border border-[#C6DAF2] px-3 py-2 text-xs text-[#1F3A70]"
                   />
                 </div>
@@ -1101,29 +1644,10 @@ export function VideoSection() {
                   <input
                     id="playlist-edit-category"
                     type="text"
+                    maxLength={MAX_VIDEO_CATEGORY_LENGTH}
                     value={formCategory}
                     onChange={(e) => setFormCategory(e.target.value)}
                     placeholder={t.videos.categoryPlaceholder}
-                    className="w-full rounded-xl bg-white border border-[#C6DAF2] px-3 py-2 text-xs text-[#1F3A70]"
-                  />
-                </div>
-
-                <div>
-                  <label
-                    htmlFor="playlist-edit-url"
-                    className="block text-[11px] font-bold text-[#1F3A70] mb-1"
-                  >
-                    {t.videos.videoUrlOrYoutubeLabel}
-                  </label>
-                  <input
-                    id="playlist-edit-url"
-                    type="text"
-                    value={formMediaInput}
-                    onChange={(e) => {
-                      setFormMediaInput(e.target.value);
-                      if (formError) setFormError('');
-                    }}
-                    placeholder={t.videos.videoUrlOrYoutubePlaceholder}
                     className="w-full rounded-xl bg-white border border-[#C6DAF2] px-3 py-2 text-xs text-[#1F3A70]"
                   />
                 </div>
@@ -1157,16 +1681,18 @@ export function VideoSection() {
                 <div className="flex items-center justify-end gap-2 pt-1">
                   <button
                     type="button"
+                    disabled={isSavingEditor}
                     onClick={() => setEditingTarget(null)}
-                    className="px-3 py-1.5 rounded-lg bg-white text-xs font-bold text-[#1F3A70] hover:bg-[#DCEBFA] cursor-pointer"
+                    className="px-3 py-1.5 rounded-lg bg-white text-xs font-bold text-[#1F3A70] hover:bg-[#DCEBFA] cursor-pointer disabled:opacity-50"
                   >
                     {t.videos.cancelAddBtn}
                   </button>
                   <button
                     type="submit"
-                    className="px-3.5 py-1.5 rounded-lg bg-[#2F5FB3] text-white text-xs font-extrabold hover:bg-[#1F3A70] cursor-pointer"
+                    disabled={isSavingEditor}
+                    className="px-3.5 py-1.5 rounded-lg bg-[#2F5FB3] text-white text-xs font-extrabold hover:bg-[#1F3A70] cursor-pointer disabled:opacity-50"
                   >
-                    {t.videos.saveReplaceBtn}
+                    {isSavingEditor ? t.videos.savingVideoBtn : t.videos.saveReplaceBtn}
                   </button>
                 </div>
               </form>
@@ -1253,37 +1779,38 @@ export function VideoSection() {
                       </div>
                     </button>
 
-                    {/* Edit / Replace slot button */}
-                    <div className="flex flex-col gap-1 shrink-0">
-                      <button
-                        type="button"
-                        onClick={() => openEditorForItem(video)}
-                        aria-label={`${t.videos.editVideoLabel}: ${video.title}`}
-                        title={t.videos.editVideoLabel}
-                        className={`h-7 w-7 rounded-lg flex items-center justify-center transition-colors cursor-pointer ${
-                          isActive
-                            ? 'text-white/85 hover:bg-white/15 hover:text-white'
-                            : 'text-[#4A628D] hover:bg-[#DCEBFA] hover:text-[#1F3A70]'
-                        }`}
-                      >
-                        <Pencil className="h-3.5 w-3.5" />
-                      </button>
-
-                      {video.isCustom && (
+                    {canEditPlaylist && (
+                      <div className="flex flex-col gap-1 shrink-0">
                         <button
                           type="button"
-                          onClick={() => handleRemoveCustomVideo(video.id, idx)}
-                          aria-label={`${t.videos.removeCustomLabel}: ${video.title}`}
+                          onClick={() => openEditorForItem(video)}
+                          aria-label={`${t.videos.editVideoLabel}: ${video.title}`}
+                          title={t.videos.editVideoLabel}
                           className={`h-7 w-7 rounded-lg flex items-center justify-center transition-colors cursor-pointer ${
                             isActive
                               ? 'text-white/85 hover:bg-white/15 hover:text-white'
-                              : 'text-[#4A628D] hover:bg-[#FFE5D6] hover:text-[#8A3412]'
+                              : 'text-[#4A628D] hover:bg-[#DCEBFA] hover:text-[#1F3A70]'
                           }`}
                         >
-                          <Trash2 className="h-3.5 w-3.5" />
+                          <Pencil className="h-3.5 w-3.5" />
                         </button>
-                      )}
-                    </div>
+
+                        {video.isCustom && (
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveCustomVideo(video.id, idx)}
+                            aria-label={`${t.videos.removeCustomLabel}: ${video.title}`}
+                            className={`h-7 w-7 rounded-lg flex items-center justify-center transition-colors cursor-pointer ${
+                              isActive
+                                ? 'text-white/85 hover:bg-white/15 hover:text-white'
+                                : 'text-[#4A628D] hover:bg-[#FFE5D6] hover:text-[#8A3412]'
+                            }`}
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        )}
+                      </div>
+                    )}
                   </div>
                 );
               })}

@@ -1,22 +1,43 @@
 import { useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { ChevronLeft, ChevronRight, Clock, FileCheck2, Lightbulb } from 'lucide-react';
+import { Check, ChevronLeft, ChevronRight, Clock, FileCheck2, Lightbulb } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
+import { useLearningProgress } from '../context/LearningProgressContext';
 import { getAdminFlowSteps, MASCOT_IMAGES } from '../data/careToonData';
+import { LinearProgressBar } from './LinearProgressBar';
 import { MascotImage } from './MascotImage';
 
 export function AdminFlowSection() {
   const [activeIndex, setActiveIndex] = useState(0);
   const { lang, t } = useLanguage();
+  const { adminReadSteps, adminStats, markAdminStepRead, resetSectionProgress } =
+    useLearningProgress();
   const steps = getAdminFlowSteps(lang);
   const activeStep = steps[activeIndex];
 
+  const handleSelectStep = (index: number) => {
+    setActiveIndex(index);
+    markAdminStepRead(steps[index].stepNumber);
+  };
+
   const handlePrev = () => {
-    setActiveIndex((prev) => (prev > 0 ? prev - 1 : prev));
+    if (activeIndex > 0) {
+      const prevIdx = activeIndex - 1;
+      markAdminStepRead(steps[activeIndex].stepNumber);
+      markAdminStepRead(steps[prevIdx].stepNumber);
+      setActiveIndex(prevIdx);
+    }
   };
 
   const handleNext = () => {
-    setActiveIndex((prev) => (prev < steps.length - 1 ? prev + 1 : prev));
+    if (activeIndex < steps.length - 1) {
+      const nextIdx = activeIndex + 1;
+      markAdminStepRead(steps[activeIndex].stepNumber);
+      markAdminStepRead(steps[nextIdx].stepNumber);
+      setActiveIndex(nextIdx);
+    } else {
+      markAdminStepRead(steps[activeIndex].stepNumber);
+    }
   };
 
   const stepOfText = t.admin.stepOf
@@ -24,6 +45,9 @@ export function AdminFlowSection() {
     .replace('{total}', String(steps.length));
 
   const timeText = t.admin.typicalTime.replace('{time}', activeStep.estimatedTime);
+  const countText = t.progress.countLabel
+    .replace('{done}', String(adminStats.completed))
+    .replace('{total}', String(adminStats.total));
 
   return (
     <section id="administration-flow" className="py-20 sm:py-24 bg-[#F7FAFD]">
@@ -33,7 +57,7 @@ export function AdminFlowSection() {
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true, amount: 0.15 }}
           transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
-          className="max-w-2xl mb-12"
+          className="max-w-2xl mb-8"
         >
           <p className="text-sm font-bold text-[#2F5FB3] mb-2">{t.admin.kicker}</p>
           <h2
@@ -45,6 +69,21 @@ export function AdminFlowSection() {
           <p className="text-base text-[#364F7B] leading-relaxed">{t.admin.subtitle}</p>
         </motion.div>
 
+        {/* Linear Reading Progress */}
+        <div className="mb-8 rounded-2xl bg-white border border-[#D6E4F5] p-4 shadow-xs">
+          <LinearProgressBar
+            label={t.progress.label}
+            completed={adminStats.completed}
+            total={adminStats.total}
+            percent={adminStats.percent}
+            isComplete={adminStats.isComplete}
+            completedText={t.progress.completedLabel}
+            countText={countText}
+            onReset={() => resetSectionProgress('admin')}
+            resetLabel={t.progress.resetLabel}
+          />
+        </div>
+
         {/* Interactive Timeline Selector */}
         <div
           role="tablist"
@@ -53,7 +92,7 @@ export function AdminFlowSection() {
         >
           {steps.map((step, index) => {
             const isSelected = index === activeIndex;
-            const isVisited = index < activeIndex;
+            const isRead = adminReadSteps.includes(step.stepNumber);
             return (
               <motion.button
                 key={step.stepNumber}
@@ -61,7 +100,7 @@ export function AdminFlowSection() {
                 type="button"
                 aria-selected={isSelected}
                 aria-controls="admin-step-panel"
-                onClick={() => setActiveIndex(index)}
+                onClick={() => handleSelectStep(index)}
                 initial={{ opacity: 0, y: 22, scale: 0.95 }}
                 whileInView={{ opacity: 1, y: 0, scale: 1 }}
                 viewport={{ once: true, amount: 0.12 }}
@@ -73,18 +112,32 @@ export function AdminFlowSection() {
                 className={`flex flex-col items-start p-3.5 rounded-2xl border text-left transition-all duration-200 cursor-pointer ${
                   isSelected
                     ? 'bg-[#2F5FB3] text-white border-[#2F5FB3] shadow-md -translate-y-0.5'
-                    : isVisited
-                    ? 'bg-[#DCEBFA]/70 text-[#1F3A70] border-[#BBD4F2] hover:border-[#2F5FB3]/60'
-                    : 'bg-white/80 text-[#1F3A70] border-[#D6E4F5] hover:bg-[#DCEBFA]/45 hover:border-[#2F5FB3]/50'
+                    : isRead
+                    ? 'bg-[#BFE8D6]/45 text-[#14533D] border-[#84CFB0] hover:bg-[#BFE8D6]/65'
+                    : 'bg-white text-[#1F3A70] border-[#D6E4F5] hover:bg-[#EEF5FC] hover:border-[#2F5FB3]/50'
                 }`}
               >
-                <span
-                  className={`font-mono text-xs font-bold tabular-nums mb-1.5 px-2 py-0.5 rounded-lg ${
-                    isSelected ? 'bg-[#FFC93C] text-[#1F3A70]' : 'bg-[#DCEBFA] text-[#2F5FB3]'
-                  }`}
-                >
-                  0{step.stepNumber}
-                </span>
+                <div className="w-full flex items-center justify-between gap-1.5 mb-1.5">
+                  <span
+                    className={`font-mono text-xs font-bold tabular-nums px-2 py-0.5 rounded-lg ${
+                      isSelected
+                        ? 'bg-[#FFC93C] text-[#1F3A70]'
+                        : isRead
+                        ? 'bg-[#BFE8D6] text-[#14533D]'
+                        : 'bg-[#DCEBFA] text-[#2F5FB3]'
+                    }`}
+                  >
+                    0{step.stepNumber}
+                  </span>
+                  {isRead && (
+                    <Check
+                      className={`h-3.5 w-3.5 shrink-0 ${
+                        isSelected ? 'text-[#FFC93C]' : 'text-[#1B6E54]'
+                      }`}
+                      aria-hidden="true"
+                    />
+                  )}
+                </div>
                 <span className="font-display text-sm font-bold leading-snug">
                   {step.shortTitle}
                 </span>

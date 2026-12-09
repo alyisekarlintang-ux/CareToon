@@ -1,24 +1,31 @@
 import { useState } from 'react';
 import { motion } from 'motion/react';
-import { CheckCircle2, ChevronDown, Circle, ClipboardCheck, HelpCircle } from 'lucide-react';
+import { Check, CheckCircle2, ChevronDown, Circle, ClipboardCheck, HelpCircle } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
+import { useLearningProgress } from '../context/LearningProgressContext';
 import {
   getJknDocumentsChecklist,
   getJknFaqs,
   getJknFlowSteps,
 } from '../data/careToonData';
+import { LinearProgressBar } from './LinearProgressBar';
 
 export function JknSection() {
   const { lang, t } = useLanguage();
+  const {
+    jknReadSteps,
+    jknReadFaqs,
+    jknStats,
+    markJknStepRead,
+    markJknFaqRead,
+    resetSectionProgress,
+  } = useLearningProgress();
   const flowSteps = getJknFlowSteps(lang);
   const checklist = getJknDocumentsChecklist(lang);
   const faqs = getJknFaqs(lang);
 
-  const [checkedDocs, setCheckedDocs] = useState<Record<string, boolean>>({
-    'jkn-card': true,
-    ktp: true,
-  });
-  const [openFaqId, setOpenFaqId] = useState<string>(faqs[0].id);
+  const [checkedDocs, setCheckedDocs] = useState<Record<string, boolean>>({});
+  const [openFaqId, setOpenFaqId] = useState<string>('');
 
   const toggleDoc = (id: string) => {
     setCheckedDocs((prev) => ({
@@ -34,6 +41,10 @@ export function JknSection() {
     .replace('{done}', String(checkedCount))
     .replace('{total}', String(checklist.length));
 
+  const readingCountText = t.progress.countLabel
+    .replace('{done}', String(jknStats.completed))
+    .replace('{total}', String(jknStats.total));
+
   return (
     <section
       id="jkn-registration"
@@ -45,7 +56,7 @@ export function JknSection() {
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true, amount: 0.15 }}
           transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
-          className="max-w-2xl mb-12"
+          className="max-w-2xl mb-8"
         >
           <p className="text-sm font-bold text-[#1B6E54] mb-2">{t.jkn.kicker}</p>
           <h2
@@ -57,38 +68,82 @@ export function JknSection() {
           <p className="text-base text-[#364F7B] leading-relaxed">{t.jkn.subtitle}</p>
         </motion.div>
 
-        {/* 5-Step Infographic Row */}
+        {/* Linear Reading Progress */}
+        <div className="mb-8 rounded-2xl bg-white border border-[#CFE0F5] p-4 shadow-xs">
+          <LinearProgressBar
+            label={t.progress.label}
+            completed={jknStats.completed}
+            total={jknStats.total}
+            percent={jknStats.percent}
+            isComplete={jknStats.isComplete}
+            completedText={t.progress.completedLabel}
+            countText={readingCountText}
+            onReset={() => resetSectionProgress('jkn')}
+            resetLabel={t.progress.resetLabel}
+          />
+        </div>
+
+        {/* 5-Step Infographic Row (clickable white -> soft transparent green) */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 mb-14">
-          {flowSteps.map((item, idx) => (
-            <motion.div
-              key={item.step}
-              initial={{ opacity: 0, y: 26, scale: 0.96 }}
-              whileInView={{ opacity: 1, y: 0, scale: 1 }}
-              viewport={{ once: true, amount: 0.15 }}
-              transition={{ duration: 0.45, delay: idx * 0.08, ease: [0.16, 1, 0.3, 1] }}
-              className="relative rounded-3xl bg-[#F7FAFD] p-6 border border-[#CFE0F5] shadow-sm flex flex-col justify-between"
-            >
-              <div>
-                <div className="flex items-center justify-between mb-4">
-                  <span className="inline-flex h-10 w-10 items-center justify-center rounded-2xl bg-[#BFE8D6] font-mono text-sm font-bold tabular-nums text-[#1F3A70]">
-                    {item.step}
-                  </span>
-                  {idx < flowSteps.length - 1 && (
+          {flowSteps.map((item, idx) => {
+            const isRead = jknReadSteps.includes(item.step);
+            return (
+              <motion.button
+                key={item.step}
+                type="button"
+                onClick={() => markJknStepRead(item.step)}
+                aria-pressed={isRead}
+                initial={{ opacity: 0, y: 26, scale: 0.96 }}
+                whileInView={{ opacity: 1, y: 0, scale: 1 }}
+                viewport={{ once: true, amount: 0.15 }}
+                transition={{ duration: 0.45, delay: idx * 0.08, ease: [0.16, 1, 0.3, 1] }}
+                className={`relative rounded-3xl p-6 border shadow-sm flex flex-col justify-between text-left transition-all duration-200 cursor-pointer ${
+                  isRead
+                    ? 'bg-[#BFE8D6]/45 border-[#84CFB0]'
+                    : 'bg-white border-[#CFE0F5] hover:-translate-y-0.5 hover:border-[#2F5FB3]/50'
+                }`}
+              >
+                <div>
+                  <div className="flex items-center justify-between mb-4">
                     <span
-                      aria-hidden="true"
-                      className="hidden lg:inline-block text-[#2F5FB3]/40 font-bold text-lg"
+                      className={`inline-flex h-10 w-10 items-center justify-center rounded-2xl font-mono text-sm font-bold tabular-nums ${
+                        isRead
+                          ? 'bg-[#BFE8D6] text-[#14533D]'
+                          : 'bg-[#DCEBFA] text-[#1F3A70]'
+                      }`}
                     >
-                      →
+                      {item.step}
                     </span>
-                  )}
+                    {isRead ? (
+                      <span className="inline-flex items-center gap-1 text-xs font-bold text-[#14533D]">
+                        <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                        {t.progress.readTag}
+                      </span>
+                    ) : (
+                      idx < flowSteps.length - 1 && (
+                        <span
+                          aria-hidden="true"
+                          className="hidden lg:inline-block text-[#2F5FB3]/40 font-bold text-lg"
+                        >
+                          →
+                        </span>
+                      )
+                    )}
+                  </div>
+                  <h3 className="font-display text-lg font-extrabold text-[#1F3A70] mb-2">
+                    {item.title}
+                  </h3>
+                  <p className="text-sm text-[#364F7B] leading-relaxed">{item.description}</p>
                 </div>
-                <h3 className="font-display text-lg font-extrabold text-[#1F3A70] mb-2">
-                  {item.title}
-                </h3>
-                <p className="text-sm text-[#364F7B] leading-relaxed">{item.description}</p>
-              </div>
-            </motion.div>
-          ))}
+
+                {!isRead && (
+                  <span className="mt-4 inline-block text-xs font-semibold text-[#2F5FB3]">
+                    {t.progress.unreadHint}
+                  </span>
+                )}
+              </motion.button>
+            );
+          })}
         </div>
 
         {/* Interactive Checklist + FAQ Accordion */}
@@ -138,7 +193,7 @@ export function JknSection() {
                     aria-pressed={isChecked}
                     className={`w-full text-left rounded-2xl p-4 border transition-all cursor-pointer flex items-start gap-3.5 ${
                       isChecked
-                        ? 'bg-[#EEF5FC] border-[#2F5FB3]/45'
+                        ? 'bg-[#BFE8D6]/40 border-[#84CFB0]'
                         : 'bg-white border-[#DDE8F6] hover:border-[#2F5FB3]/35'
                     }`}
                   >
@@ -184,26 +239,42 @@ export function JknSection() {
             </div>
             <p className="text-sm text-[#364F7B] mb-6">{t.jkn.faqSubtitle}</p>
 
-            <div className="divide-y divide-[#DCE8F6]">
+            <div className="space-y-3">
               {faqs.map((faq) => {
                 const isOpen = openFaqId === faq.id;
+                const isRead = jknReadFaqs.includes(faq.id);
                 return (
-                  <div key={faq.id} className="py-4 first:pt-0 last:pb-0">
+                  <div
+                    key={faq.id}
+                    className={`rounded-2xl border px-4 py-3.5 transition-colors ${
+                      isRead
+                        ? 'bg-[#BFE8D6]/40 border-[#84CFB0]'
+                        : 'bg-white border-[#DCE8F6]'
+                    }`}
+                  >
                     <button
                       type="button"
-                      onClick={() => setOpenFaqId(isOpen ? '' : faq.id)}
+                      onClick={() => {
+                        setOpenFaqId(isOpen ? '' : faq.id);
+                        markJknFaqRead(faq.id);
+                      }}
                       aria-expanded={isOpen}
-                      className="w-full flex items-start justify-between gap-4 text-left cursor-pointer group py-1"
+                      className="w-full flex items-start justify-between gap-4 text-left cursor-pointer group"
                     >
                       <span className="font-display text-base font-bold text-[#1F3A70] group-hover:text-[#2F5FB3] transition-colors">
                         {faq.question}
                       </span>
-                      <ChevronDown
-                        className={`h-5 w-5 text-[#2F5FB3] shrink-0 mt-0.5 transition-transform duration-200 ${
-                          isOpen ? 'rotate-180' : ''
-                        }`}
-                        aria-hidden="true"
-                      />
+                      <div className="flex items-center gap-2 shrink-0 mt-0.5">
+                        {isRead && (
+                          <Check className="h-4 w-4 text-[#1B6E54]" aria-hidden="true" />
+                        )}
+                        <ChevronDown
+                          className={`h-5 w-5 text-[#2F5FB3] transition-transform duration-200 ${
+                            isOpen ? 'rotate-180' : ''
+                          }`}
+                          aria-hidden="true"
+                        />
+                      </div>
                     </button>
                     {isOpen && (
                       <motion.div

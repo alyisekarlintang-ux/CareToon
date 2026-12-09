@@ -14,11 +14,13 @@ import {
   X,
 } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
+import { useLearningProgress } from '../context/LearningProgressContext';
 import {
   getK3SafetyGuidelines,
   MASCOT_IMAGES,
   SafetyGuideline,
 } from '../data/careToonData';
+import { LinearProgressBar } from './LinearProgressBar';
 import { MascotImage } from './MascotImage';
 
 function SafetyIcon({
@@ -47,9 +49,16 @@ function SafetyIcon({
 export function SafetyK3Section() {
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
   const { lang, t } = useLanguage();
+  const { k3ReadTopics, k3Stats, markK3TopicRead, resetSectionProgress } =
+    useLearningProgress();
   const guidelines = getK3SafetyGuidelines(lang);
 
   const selectedItem = selectedIndex !== null ? guidelines[selectedIndex] : null;
+
+  const openSafetyCard = (idx: number) => {
+    setSelectedIndex(idx);
+    markK3TopicRead(guidelines[idx].id);
+  };
 
   useEffect(() => {
     if (selectedIndex === null) return;
@@ -57,16 +66,22 @@ export function SafetyK3Section() {
       if (e.key === 'Escape') {
         setSelectedIndex(null);
       } else if (e.key === 'ArrowRight') {
-        setSelectedIndex((prev) => (prev === null ? null : (prev + 1) % guidelines.length));
+        const nextIdx = (selectedIndex + 1) % guidelines.length;
+        setSelectedIndex(nextIdx);
+        markK3TopicRead(guidelines[nextIdx].id);
       } else if (e.key === 'ArrowLeft') {
-        setSelectedIndex((prev) =>
-          prev === null ? null : (prev - 1 + guidelines.length) % guidelines.length
-        );
+        const prevIdx = (selectedIndex - 1 + guidelines.length) % guidelines.length;
+        setSelectedIndex(prevIdx);
+        markK3TopicRead(guidelines[prevIdx].id);
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [selectedIndex, guidelines.length]);
+  }, [selectedIndex, guidelines, markK3TopicRead]);
+
+  const countText = t.progress.countLabel
+    .replace('{done}', String(k3Stats.completed))
+    .replace('{total}', String(k3Stats.total));
 
   return (
     <section id="safety-k3" className="py-20 sm:py-24 bg-[#F7FAFD]">
@@ -76,7 +91,7 @@ export function SafetyK3Section() {
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true, amount: 0.15 }}
           transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
-          className="max-w-2xl mb-12"
+          className="max-w-2xl mb-8"
         >
           <p className="text-sm font-bold text-[#2F5FB3] mb-2">{t.safety.kicker}</p>
           <h2
@@ -88,36 +103,67 @@ export function SafetyK3Section() {
           <p className="text-base text-[#364F7B] leading-relaxed">{t.safety.subtitle}</p>
         </motion.div>
 
+        {/* Linear Reading Progress */}
+        <div className="mb-8 rounded-2xl bg-white border border-[#D4E3F5] p-4 shadow-xs">
+          <LinearProgressBar
+            label={t.progress.label}
+            completed={k3Stats.completed}
+            total={k3Stats.total}
+            percent={k3Stats.percent}
+            isComplete={k3Stats.isComplete}
+            completedText={t.progress.completedLabel}
+            countText={countText}
+            onReset={() => resetSectionProgress('k3')}
+            resetLabel={t.progress.resetLabel}
+          />
+        </div>
+
         {/* Clickable Icon Grid */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-          {guidelines.map((item, idx) => (
-            <motion.button
-              key={item.id}
-              type="button"
-              onClick={() => setSelectedIndex(idx)}
-              initial={{ opacity: 0, y: 24, scale: 0.96 }}
-              whileInView={{ opacity: 1, y: 0, scale: 1 }}
-              viewport={{ once: true, amount: 0.12 }}
-              transition={{ duration: 0.45, delay: idx * 0.07, ease: [0.16, 1, 0.3, 1] }}
-              className="group text-left rounded-3xl bg-white p-6 border border-[#D4E3F5] shadow-sm transition-all duration-200 hover:-translate-y-1 hover:border-[#2F5FB3]/60 hover:shadow-[0_16px_34px_-14px_rgba(47,95,179,0.25)] cursor-pointer flex items-start gap-4"
-            >
-              <div
-                className={`h-14 w-14 rounded-2xl shrink-0 flex items-center justify-center ${item.accentClass} transition-transform duration-200 group-hover:scale-105`}
+          {guidelines.map((item, idx) => {
+            const isRead = k3ReadTopics.includes(item.id);
+            return (
+              <motion.button
+                key={item.id}
+                type="button"
+                onClick={() => openSafetyCard(idx)}
+                aria-pressed={isRead}
+                initial={{ opacity: 0, y: 24, scale: 0.96 }}
+                whileInView={{ opacity: 1, y: 0, scale: 1 }}
+                viewport={{ once: true, amount: 0.12 }}
+                transition={{ duration: 0.45, delay: idx * 0.07, ease: [0.16, 1, 0.3, 1] }}
+                className={`group text-left rounded-3xl p-6 border shadow-sm transition-all duration-200 hover:-translate-y-1 hover:shadow-[0_16px_34px_-14px_rgba(47,95,179,0.25)] cursor-pointer flex items-start gap-4 ${
+                  isRead
+                    ? 'bg-[#BFE8D6]/45 border-[#84CFB0] hover:border-[#1B6E54]'
+                    : 'bg-white border-[#D4E3F5] hover:border-[#2F5FB3]/60'
+                }`}
               >
-                <SafetyIcon iconName={item.iconName} />
-              </div>
+                <div
+                  className={`h-14 w-14 rounded-2xl shrink-0 flex items-center justify-center ${item.accentClass} transition-transform duration-200 group-hover:scale-105`}
+                >
+                  <SafetyIcon iconName={item.iconName} />
+                </div>
 
-              <div className="flex-1 min-w-0">
-                <h3 className="font-display text-lg font-extrabold text-[#1F3A70] group-hover:text-[#2F5FB3] transition-colors">
-                  {item.title}
-                </h3>
-                <p className="text-sm text-[#4A628D] mt-1">{item.shortTag}</p>
-                <span className="inline-block mt-3 text-xs font-bold text-[#2F5FB3] group-hover:underline">
-                  {t.safety.openCard}
-                </span>
-              </div>
-            </motion.button>
-          ))}
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-start justify-between gap-2">
+                    <h3 className="font-display text-lg font-extrabold text-[#1F3A70] group-hover:text-[#2F5FB3] transition-colors">
+                      {item.title}
+                    </h3>
+                    {isRead && (
+                      <span className="inline-flex items-center gap-1 text-xs font-bold text-[#14533D] shrink-0 pt-0.5">
+                        <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                        {t.progress.readTag}
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-sm text-[#4A628D] mt-1">{item.shortTag}</p>
+                  <span className="inline-block mt-3 text-xs font-bold text-[#2F5FB3] group-hover:underline">
+                    {t.safety.openCard}
+                  </span>
+                </div>
+              </motion.button>
+            );
+          })}
         </div>
       </div>
 
@@ -232,11 +278,13 @@ export function SafetyK3Section() {
               <div className="flex items-center justify-between pt-2 border-t border-[#DCE8F6]">
                 <button
                   type="button"
-                  onClick={() =>
-                    setSelectedIndex((prev) =>
-                      prev === null ? 0 : (prev - 1 + guidelines.length) % guidelines.length
-                    )
-                  }
+                  onClick={() => {
+                    const prevIdx =
+                      selectedIndex === null
+                        ? 0
+                        : (selectedIndex - 1 + guidelines.length) % guidelines.length;
+                    openSafetyCard(prevIdx);
+                  }}
                   className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-bold text-[#1F3A70] hover:bg-[#DCEBFA] transition-colors cursor-pointer"
                 >
                   <ChevronLeft className="h-4 w-4" aria-hidden="true" />
@@ -245,11 +293,11 @@ export function SafetyK3Section() {
 
                 <button
                   type="button"
-                  onClick={() =>
-                    setSelectedIndex((prev) =>
-                      prev === null ? 0 : (prev + 1) % guidelines.length
-                    )
-                  }
+                  onClick={() => {
+                    const nextIdx =
+                      selectedIndex === null ? 0 : (selectedIndex + 1) % guidelines.length;
+                    openSafetyCard(nextIdx);
+                  }}
                   className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#FFC93C] text-sm font-extrabold text-[#1F3A70] hover:bg-[#FFD35C] transition-colors cursor-pointer"
                 >
                   {t.safety.nextTopic}

@@ -1,12 +1,14 @@
 import { motion } from 'motion/react';
 import { ArrowRight, ClipboardList, PlayCircle, ShieldCheck, HeartPulse } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
+import { useLearningProgress } from '../context/LearningProgressContext';
 import {
   getServiceOverviewCards,
   MASCOT_IMAGES,
   ServiceOverviewCard,
 } from '../data/careToonData';
 import { LanguageSwitcher } from './LanguageSwitcher';
+import { LinearProgressBar } from './LinearProgressBar';
 import { MascotImage } from './MascotImage';
 
 function ServiceCardIcon({ iconName }: { iconName: ServiceOverviewCard['iconName'] }) {
@@ -22,6 +24,7 @@ function ServiceCardIcon({ iconName }: { iconName: ServiceOverviewCard['iconName
 
 export function HeroSection() {
   const { lang, t } = useLanguage();
+  const { getStatsByTargetId } = useLearningProgress();
   const serviceCards = getServiceOverviewCards(lang);
 
   return (
@@ -113,46 +116,70 @@ export function HeroSection() {
 
         {/* 3 Clickable Service Cards with Staggered Scroll Reveal */}
         <div className="mt-16 sm:mt-20 grid grid-cols-1 md:grid-cols-3 gap-6">
-          {serviceCards.map((card, idx) => (
-            <motion.a
-              key={card.id}
-              href={`#${card.targetId}`}
-              initial={{ opacity: 0, y: 28, scale: 0.97 }}
-              whileInView={{ opacity: 1, y: 0, scale: 1 }}
-              viewport={{ once: true, amount: 0.15 }}
-              transition={{ duration: 0.45, delay: idx * 0.1, ease: [0.16, 1, 0.3, 1] }}
-              className="group flex flex-col justify-between rounded-3xl bg-[#F7FAFD] p-7 border border-[#D4E3F5] shadow-sm transition-all duration-200 hover:-translate-y-1.5 hover:border-[#2F5FB3]/50 hover:shadow-[0_18px_38px_-14px_rgba(47,95,179,0.28)]"
-            >
-              <div>
-                <div className="flex items-center justify-between mb-5">
-                  <div
-                    className={`h-14 w-14 rounded-2xl flex items-center justify-center ${card.accentBg} transition-transform duration-200 group-hover:scale-105`}
-                  >
-                    <ServiceCardIcon iconName={card.iconName} />
+          {serviceCards.map((card, idx) => {
+            const stats = getStatsByTargetId(card.targetId);
+            const countText = t.progress.countLabel
+              .replace('{done}', String(stats.completed))
+              .replace('{total}', String(stats.total));
+
+            return (
+              <motion.a
+                key={card.id}
+                href={`#${card.targetId}`}
+                initial={{ opacity: 0, y: 28, scale: 0.97 }}
+                whileInView={{ opacity: 1, y: 0, scale: 1 }}
+                viewport={{ once: true, amount: 0.15 }}
+                transition={{ duration: 0.45, delay: idx * 0.1, ease: [0.16, 1, 0.3, 1] }}
+                className={`group flex flex-col justify-between rounded-3xl p-7 border shadow-sm transition-all duration-200 hover:-translate-y-1.5 hover:shadow-[0_18px_38px_-14px_rgba(47,95,179,0.28)] ${
+                  stats.isComplete
+                    ? 'bg-[#BFE8D6]/35 border-[#84CFB0] hover:border-[#1B6E54]'
+                    : 'bg-white border-[#D4E3F5] hover:border-[#2F5FB3]/50'
+                }`}
+              >
+                <div>
+                  <div className="flex items-center justify-between mb-5">
+                    <div
+                      className={`h-14 w-14 rounded-2xl flex items-center justify-center ${card.accentBg} transition-transform duration-200 group-hover:scale-105`}
+                    >
+                      <ServiceCardIcon iconName={card.iconName} />
+                    </div>
+                    <span className="font-mono text-sm font-semibold tabular-nums text-[#2F5FB3]/70">
+                      {card.index}
+                    </span>
                   </div>
-                  <span className="font-mono text-sm font-semibold tabular-nums text-[#2F5FB3]/70">
-                    {card.index}
-                  </span>
+
+                  <h2 className="font-display text-xl font-extrabold text-[#1F3A70] mb-2.5">
+                    {card.title}
+                  </h2>
+
+                  <p className="text-sm sm:text-base text-[#364F7B] leading-relaxed">
+                    {card.description}
+                  </p>
                 </div>
 
-                <h2 className="font-display text-xl font-extrabold text-[#1F3A70] mb-2.5">
-                  {card.title}
-                </h2>
+                <div className="mt-6 space-y-4">
+                  <LinearProgressBar
+                    label={t.progress.label}
+                    completed={stats.completed}
+                    total={stats.total}
+                    percent={stats.percent}
+                    isComplete={stats.isComplete}
+                    completedText={t.progress.completedLabel}
+                    countText={countText}
+                    compact
+                  />
 
-                <p className="text-sm sm:text-base text-[#364F7B] leading-relaxed">
-                  {card.description}
-                </p>
-              </div>
-
-              <div className="mt-6 pt-4 border-t border-[#E4EEF9] flex items-center justify-between text-sm font-bold text-[#2F5FB3] group-hover:text-[#1F3A70] transition-colors">
-                <span>{t.hero.learnMore}</span>
-                <ArrowRight
-                  className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-1"
-                  aria-hidden="true"
-                />
-              </div>
-            </motion.a>
-          ))}
+                  <div className="pt-3.5 border-t border-[#E4EEF9] flex items-center justify-between text-sm font-bold text-[#2F5FB3] group-hover:text-[#1F3A70] transition-colors">
+                    <span>{t.hero.learnMore}</span>
+                    <ArrowRight
+                      className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-1"
+                      aria-hidden="true"
+                    />
+                  </div>
+                </div>
+              </motion.a>
+            );
+          })}
         </div>
       </div>
     </section>

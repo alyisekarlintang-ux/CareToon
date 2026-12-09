@@ -11,6 +11,22 @@ export interface UiTranslations {
     contact: string;
     openMenu: string;
     closeMenu: string;
+    switchUserLabel: string;
+  };
+  login: {
+    kicker: string;
+    welcomeTitle: string;
+    welcomeDesc: string;
+    formTitle: string;
+    formSubtitle: string;
+    nameLabel: string;
+    namePlaceholder: string;
+    emailLabel: string;
+    emailPlaceholder: string;
+    submitBtn: string;
+    invalidName: string;
+    invalidEmail: string;
+    footerNote: string;
   };
   languageSwitch: {
     label: string;
@@ -88,6 +104,8 @@ export interface UiTranslations {
     toggleCaptionsLabel: string;
     enableAudioLabel: string;
     muteAudioLabel: string;
+    speedLabel: string;
+    speedAriaLabel: string;
     nowPlaying: string;
     episodeLabel: string;
     playlistTitle: string;
@@ -118,17 +136,53 @@ export interface UiTranslations {
     resetPlaylistBtn: string;
     localVideoLabel: string;
     invalidMediaSource: string;
+    videoTitleEnLabel: string;
+    videoTitleIdLabel: string;
+    videoUrlEnLabel: string;
+    videoUrlIdLabel: string;
+    dualLangHint: string;
+    verifyAdminBtn: string;
+    adminUnlockedBadge: string;
+    savingVideoBtn: string;
+    saveError: string;
   };
   subscribe: {
     title: string;
     subtitle: string;
-    emailLabel: string;
+    inputLabel: string;
     placeholder: string;
     button: string;
-    invalidEmail: string;
-    successPrefix: string;
-    successSuffix: string;
-    addAnother: string;
+    sendingButton: string;
+    emptyError: string;
+    submitError: string;
+    successTitle: string;
+    successDesc: string;
+    closeButton: string;
+    teamInboxButton: string;
+    sendingAs: string;
+    switchUserBtn: string;
+  };
+  inbox: {
+    title: string;
+    subtitle: string;
+    closeLabel: string;
+    signInTitle: string;
+    signInDesc: string;
+    signInBtn: string;
+    signOutBtn: string;
+    unauthorizedTitle: string;
+    unauthorizedDesc: string;
+    filterAll: string;
+    filterNew: string;
+    filterReviewed: string;
+    statusNew: string;
+    statusReviewed: string;
+    markReviewed: string;
+    deleteItem: string;
+    emptyList: string;
+    loadingList: string;
+    authError: string;
+    anonymousSender: string;
   };
   footer: {
     description: string;
@@ -145,7 +199,28 @@ export interface UiTranslations {
     backToTop: string;
     youtubeLabel: string;
     instagramLabel: string;
-    facebookLabel: string;
+    emailLabel: string;
+  };
+  progress: {
+    label: string;
+    completedLabel: string;
+    readTag: string;
+    unreadHint: string;
+    countLabel: string;
+    resetLabel: string;
+  };
+  profile: {
+    buttonLabel: string;
+    title: string;
+    overallProgress: string;
+    allComplete: string;
+    moduleBreakdownTitle: string;
+    switchAccountBtn: string;
+    closeLabel: string;
+    adminBadge: string;
+    verifyAdminBtn: string;
+    exitAdminBtn: string;
+    adminAuthError: string;
   };
   mascotFallbackRole: string;
 }
@@ -162,6 +237,24 @@ export const UI_TRANSLATIONS: Record<Language, UiTranslations> = {
       contact: 'Contact',
       openMenu: 'Open navigation menu',
       closeMenu: 'Close navigation menu',
+      switchUserLabel: 'Signed in as {name} — click to switch user',
+    },
+    login: {
+      kicker: 'Care-Toon · Visitor Check-In',
+      welcomeTitle: 'Welcome to Care-Toon',
+      welcomeDesc:
+        'Learn Puskesmas administration, JKN registration, and K3 safety in one friendly guide.',
+      formTitle: 'Enter Your Name & Email',
+      formSubtitle:
+        'Please introduce yourself before entering so any feedback you send includes your name.',
+      nameLabel: 'Full Name',
+      namePlaceholder: 'e.g., Siti Rahmawati',
+      emailLabel: 'Email Address',
+      emailPlaceholder: 'e.g., siti@example.com',
+      submitBtn: 'Enter Website',
+      invalidName: 'Please enter your name.',
+      invalidEmail: 'Please enter a valid email address.',
+      footerNote: 'Care-Toon · MedRec Project Team',
     },
     languageSwitch: {
       label: 'Language',
@@ -227,7 +320,7 @@ export const UI_TRANSLATIONS: Record<Language, UiTranslations> = {
       nextTopic: 'Next Topic',
     },
     videos: {
-      kicker: 'Animated Video Guides · 5-Part Playlist',
+      kicker: 'Animated Video Guides · 7-Part Playlist',
       title: 'Watch & Learn with Care-Toon',
       subtitle:
         'Watch our short cartoon explainers on clinic registration, JKN, safety, and patient etiquette. Videos advance automatically to the next episode.',
@@ -244,8 +337,10 @@ export const UI_TRANSLATIONS: Record<Language, UiTranslations> = {
       restartLabel: 'Restart video',
       captions: 'Captions',
       toggleCaptionsLabel: 'Toggle captions',
-      enableAudioLabel: 'Enable audio chimes',
-      muteAudioLabel: 'Mute audio chimes',
+      enableAudioLabel: 'Unmute video sound',
+      muteAudioLabel: 'Mute video sound',
+      speedLabel: 'Speed',
+      speedAriaLabel: 'Playback speed',
       nowPlaying: 'Now Playing',
       episodeLabel: 'Episode {current} of {total}',
       playlistTitle: 'Video Playlist',
@@ -276,29 +371,67 @@ export const UI_TRANSLATIONS: Record<Language, UiTranslations> = {
       saveReplaceBtn: 'Save Video',
       resetPlaylistBtn: 'Reset',
       localVideoLabel: 'Your Video Player',
-      invalidMediaSource: 'Enter a valid YouTube link, MP4/WebM URL, or pick a video file.',
+      invalidMediaSource: 'Enter at least one valid YouTube link, MP4/WebM URL, or pick a video file.',
+      videoTitleEnLabel: 'Title (English)',
+      videoTitleIdLabel: 'Title (Indonesian)',
+      videoUrlEnLabel: 'English Video Link (YouTube / MP4)',
+      videoUrlIdLabel: 'Indonesian Video Link (YouTube / MP4)',
+      dualLangHint: 'Switches automatically when visitors change the website language.',
+      verifyAdminBtn: 'Verify Admin',
+      adminUnlockedBadge: 'Admin Edit Mode',
+      savingVideoBtn: 'Saving...',
+      saveError: 'Could not save playlist changes. Make sure you are signed in with an authorized team Google account.',
     },
     subscribe: {
-      title: 'Get Health Tips & Service Updates',
+      title: 'Help Us Improve',
       subtitle:
-        'Receive monthly immunization schedules, JKN policy reminders, and friendly seasonal wellness guides straight to your inbox.',
-      emailLabel: 'Email address',
-      placeholder: 'Enter your email address',
-      button: 'Subscribe',
-      invalidEmail: 'Please enter a valid email address (for example, name@example.com).',
-      successPrefix: 'Thank you!',
-      successSuffix: 'is subscribed to Care-Toon community updates.',
-      addAnother: 'Add another',
+        'Have an experience or idea for better digital service development? Write your feedback below.',
+      inputLabel: 'Suggestion or feedback',
+      placeholder: 'Write your suggestion or idea here....',
+      button: 'Send Feedback',
+      sendingButton: 'Sending...',
+      emptyError: 'Please write your suggestion or idea before sending.',
+      submitError: 'Unable to send your feedback right now. Please try again.',
+      successTitle: 'Feedback Sent Successfully!',
+      successDesc:
+        'Thank you for helping us grow. Our team will review your feedback for the next update.',
+      closeButton: 'Close',
+      teamInboxButton: 'Team Inbox',
+      sendingAs: 'Sending as {name} ({email})',
+      switchUserBtn: 'Change',
+    },
+    inbox: {
+      title: 'Visitor Suggestion Inbox',
+      subtitle: 'Feedback sent through the Suggestion Box is stored live in the online database.',
+      closeLabel: 'Close team inbox',
+      signInTitle: 'Sign In with Team Account',
+      signInDesc: 'Only authorized team Google accounts can read visitor suggestions.',
+      signInBtn: 'Sign in with Google',
+      signOutBtn: 'Sign out',
+      unauthorizedTitle: 'Access Restricted',
+      unauthorizedDesc:
+        'The account {email} does not have permission to view suggestions. Please switch to an authorized team account.',
+      filterAll: 'All',
+      filterNew: 'New',
+      filterReviewed: 'Reviewed',
+      statusNew: 'New',
+      statusReviewed: 'Reviewed',
+      markReviewed: 'Mark Reviewed',
+      deleteItem: 'Delete',
+      emptyList: 'No suggestions found in this category yet.',
+      loadingList: 'Loading suggestions...',
+      authError: 'Sign-in could not be completed. Please allow popups and try again.',
+      anonymousSender: 'Visitor (name not recorded)',
     },
     footer: {
       description:
         'An illustrated community health education project helping families navigate Indonesian Puskesmas services with confidence and clarity.',
-      deskTitle: 'Puskesmas Information Desk',
+      deskTitle: 'Information Desk',
       address: 'Jl. Kesehatan Masyarakat No. 12, Kecamatan Harapan Sehat, Indonesia',
       hoursLine1: 'Mon – Thu: 07:30 – 14:30 WIB',
       hoursLine2: 'Fri – Sat: 07:30 – 12:00 WIB · UGD 24 Hours',
       mascotAlt: 'Care-Toon PMIK mascot waving goodbye warmly',
-      goodbyeNote: 'Stay healthy and see you at the desk!',
+      goodbyeNote: 'Stay healthy and see you!',
       copyright: '© {year} Care-Toon Public Health Guide. All rights reserved.',
       linkAdmin: 'Administration',
       linkJkn: 'JKN Guide',
@@ -306,7 +439,28 @@ export const UI_TRANSLATIONS: Record<Language, UiTranslations> = {
       backToTop: 'Back to top',
       youtubeLabel: 'Watch Care-Toon educational videos',
       instagramLabel: 'Care-Toon Instagram page',
-      facebookLabel: 'Care-Toon Facebook community',
+      emailLabel: 'Send email to MedRec Project Team',
+    },
+    progress: {
+      label: 'Reading Progress',
+      completedLabel: 'All material read',
+      readTag: 'Read',
+      unreadHint: 'Tap to mark as read',
+      countLabel: '{done}/{total} read',
+      resetLabel: 'Reset reading progress',
+    },
+    profile: {
+      buttonLabel: 'Open user profile and learning progress for {name}',
+      title: 'Visitor Profile',
+      overallProgress: 'Overall Reading Progress',
+      allComplete: 'All materials completed',
+      moduleBreakdownTitle: 'Module Progress',
+      switchAccountBtn: 'Switch Name / Email',
+      closeLabel: 'Close profile menu',
+      adminBadge: 'Admin Mode Active',
+      verifyAdminBtn: 'Verify Admin (Google)',
+      exitAdminBtn: 'Exit Admin Mode',
+      adminAuthError: 'Google verification failed or account is not authorized.',
     },
     mascotFallbackRole: 'Care-Toon PMIK Officer',
   },
@@ -321,6 +475,24 @@ export const UI_TRANSLATIONS: Record<Language, UiTranslations> = {
       contact: 'Kontak',
       openMenu: 'Buka menu navigasi',
       closeMenu: 'Tutup menu navigasi',
+      switchUserLabel: 'Masuk sebagai {name} — klik untuk ganti akun',
+    },
+    login: {
+      kicker: 'Care-Toon · Masuk Pengunjung',
+      welcomeTitle: 'Selamat Datang di Care-Toon',
+      welcomeDesc:
+        'Pelajari alur administrasi Puskesmas, pendaftaran JKN, dan keselamatan K3 dengan mudah dan ramah.',
+      formTitle: 'Masukkan Nama & Email Kamu',
+      formSubtitle:
+        'Isi nama dan email sebelum masuk ke website agar kesan atau pesan yang kamu kirim terlihat pengirimnya.',
+      nameLabel: 'Nama Lengkap',
+      namePlaceholder: 'Contoh: Siti Rahmawati',
+      emailLabel: 'Alamat Email',
+      emailPlaceholder: 'Contoh: siti@example.com',
+      submitBtn: 'Masuk ke Website',
+      invalidName: 'Mohon masukkan nama lengkap kamu.',
+      invalidEmail: 'Mohon masukkan alamat email yang valid.',
+      footerNote: 'Care-Toon · MedRec Project Team',
     },
     languageSwitch: {
       label: 'Bahasa',
@@ -387,7 +559,7 @@ export const UI_TRANSLATIONS: Record<Language, UiTranslations> = {
       nextTopic: 'Topik Berikutnya',
     },
     videos: {
-      kicker: 'Video Edukasi Animasi · Daftar Putar 5 Episode',
+      kicker: 'Video Edukasi Animasi · Daftar Putar 7 Episode',
       title: 'Tonton & Belajar Bersama Care-Toon',
       subtitle:
         'Simak video animasi singkat tentang pendaftaran klinik, JKN, keselamatan K3, dan etika pasien. Video akan otomatis berlanjut ke episode berikutnya.',
@@ -404,8 +576,10 @@ export const UI_TRANSLATIONS: Record<Language, UiTranslations> = {
       restartLabel: 'Ulangi video dari awal',
       captions: 'Teks',
       toggleCaptionsLabel: 'Tampilkan atau sembunyikan teks',
-      enableAudioLabel: 'Aktifkan nada transisi audio',
-      muteAudioLabel: 'Bisukan nada transisi audio',
+      enableAudioLabel: 'Aktifkan suara video',
+      muteAudioLabel: 'Mode senyap (bisukan suara)',
+      speedLabel: 'Kecepatan',
+      speedAriaLabel: 'Kecepatan putar video',
       nowPlaying: 'Sedang Diputar',
       episodeLabel: 'Episode {current} dari {total}',
       playlistTitle: 'Daftar Putar Video',
@@ -436,29 +610,68 @@ export const UI_TRANSLATIONS: Record<Language, UiTranslations> = {
       saveReplaceBtn: 'Simpan Video',
       resetPlaylistBtn: 'Reset',
       localVideoLabel: 'Pemutar Video Kamu',
-      invalidMediaSource: 'Masukkan link YouTube, URL MP4/WebM yang valid, atau pilih file video.',
+      invalidMediaSource: 'Masukkan minimal satu link YouTube, URL MP4/WebM yang valid, atau pilih file video.',
+      videoTitleEnLabel: 'Judul (Bahasa Inggris)',
+      videoTitleIdLabel: 'Judul (Bahasa Indonesia)',
+      videoUrlEnLabel: 'Link Video Versi Inggris (YouTube / MP4)',
+      videoUrlIdLabel: 'Link Video Versi Indonesia (YouTube / MP4)',
+      dualLangHint: 'Video otomatis berganti saat pengunjung mengubah bahasa website.',
+      verifyAdminBtn: 'Verifikasi Admin',
+      adminUnlockedBadge: 'Mode Edit Admin',
+      savingVideoBtn: 'Menyimpan...',
+      saveError: 'Gagal menyimpan perubahan video. Pastikan Anda masuk dengan akun Google admin yang berwenang.',
     },
     subscribe: {
-      title: 'Dapatkan Tips Kesehatan & Info Layanan',
+      title: 'Bantu Kami jadi Lebih Baik',
       subtitle:
-        'Terima jadwal imunisasi bulanan, pengingat layanan JKN, serta panduan hidup sehat langsung ke email kamu.',
-      emailLabel: 'Alamat email',
-      placeholder: 'Masukkan alamat email kamu',
-      button: 'Berlangganan',
-      invalidEmail: 'Mohon masukkan alamat email yang valid (contoh: nama@email.com).',
-      successPrefix: 'Terima kasih!',
-      successSuffix: 'telah terdaftar untuk menerima pembaruan komunitas Care-Toon.',
-      addAnother: 'Daftarkan email lain',
+        'Punya pengalaman atau ide untuk pengembangan layanan digital yang lebih baik? Tulis masukan Kamu di bawah ini.',
+      inputLabel: 'Saran atau masukan',
+      placeholder: 'Tuliskan saran atau ide di sini....',
+      button: 'Kirim Masukan',
+      sendingButton: 'Mengirim...',
+      emptyError: 'Mohon tuliskan saran atau ide terlebih dahulu sebelum mengirim.',
+      submitError: 'Gagal mengirim masukan saat ini. Silakan coba beberapa saat lagi.',
+      successTitle: 'Masukan Berhasil Terkirim!',
+      successDesc:
+        'Terima kasih sudah membantu kami berkembang. Tim kami akan meninjau masukan Kamu untuk pembaruan berikutnya.',
+      closeButton: 'Tutup',
+      teamInboxButton: 'Kotak Masuk Tim',
+      sendingAs: 'Mengirim sebagai {name} ({email})',
+      switchUserBtn: 'Ganti',
+    },
+    inbox: {
+      title: 'Kotak Masuk Saran Pengunjung',
+      subtitle:
+        'Semua masukan yang dikirim melalui formulir kotak saran tersimpan otomatis di database online.',
+      closeLabel: 'Tutup kotak masuk tim',
+      signInTitle: 'Masuk dengan Akun Tim',
+      signInDesc: 'Hanya akun Google tim yang berwenang yang dapat membaca daftar masukan pengunjung.',
+      signInBtn: 'Masuk dengan Google',
+      signOutBtn: 'Keluar',
+      unauthorizedTitle: 'Akses Dibatasi',
+      unauthorizedDesc:
+        'Akun {email} belum memiliki izin untuk melihat daftar masukan. Silakan masuk dengan akun tim yang berwenang.',
+      filterAll: 'Semua',
+      filterNew: 'Baru',
+      filterReviewed: 'Ditinjau',
+      statusNew: 'Baru',
+      statusReviewed: 'Ditinjau',
+      markReviewed: 'Tandai Ditinjau',
+      deleteItem: 'Hapus',
+      emptyList: 'Belum ada masukan di kategori ini.',
+      loadingList: 'Memuat daftar masukan...',
+      authError: 'Proses masuk gagal atau dibatalkan. Pastikan popup diizinkan lalu coba lagi.',
+      anonymousSender: 'Pengunjung (nama belum tercatat)',
     },
     footer: {
       description:
         'Inisiatif edukasi kesehatan masyarakat bergaya kartun untuk membantu keluarga memahami layanan Puskesmas Indonesia dengan nyaman dan jelas.',
-      deskTitle: 'Meja Informasi Puskesmas',
+      deskTitle: 'Meja Informasi',
       address: 'Jl. Kesehatan Masyarakat No. 12, Kecamatan Harapan Sehat, Indonesia',
       hoursLine1: 'Senin – Kamis: 07.30 – 14.30 WIB',
       hoursLine2: 'Jumat – Sabtu: 07.30 – 12.00 WIB · UGD 24 Jam',
       mascotAlt: 'Maskot PMIK Care-Toon melambai perpisahan dengan hangat',
-      goodbyeNote: 'Jaga kesehatan dan sampai jumpa di loket!',
+      goodbyeNote: 'Jaga kesehatan dan sampai jumpa!',
       copyright: '© {year} Care-Toon Panduan Kesehatan Masyarakat. Hak cipta dilindungi.',
       linkAdmin: 'Administrasi',
       linkJkn: 'Panduan JKN',
@@ -466,7 +679,28 @@ export const UI_TRANSLATIONS: Record<Language, UiTranslations> = {
       backToTop: 'Kembali ke atas',
       youtubeLabel: 'Tonton video edukasi Care-Toon',
       instagramLabel: 'Halaman Instagram Care-Toon',
-      facebookLabel: 'Komunitas Facebook Care-Toon',
+      emailLabel: 'Kirim email ke MedRec Project Team',
+    },
+    progress: {
+      label: 'Progres Membaca',
+      completedLabel: 'Materi selesai dibaca',
+      readTag: 'Sudah dibaca',
+      unreadHint: 'Klik setelah membaca',
+      countLabel: '{done}/{total} dibaca',
+      resetLabel: 'Ulangi progres membaca',
+    },
+    profile: {
+      buttonLabel: 'Buka profil pengguna dan progres belajar {name}',
+      title: 'Profil Pengunjung',
+      overallProgress: 'Total Progres Membaca',
+      allComplete: 'Semua materi selesai dibaca',
+      moduleBreakdownTitle: 'Progres per Materi',
+      switchAccountBtn: 'Ganti Nama / Email',
+      closeLabel: 'Tutup menu profil',
+      adminBadge: 'Mode Admin Aktif',
+      verifyAdminBtn: 'Verifikasi Admin (Google)',
+      exitAdminBtn: 'Keluar Mode Admin',
+      adminAuthError: 'Verifikasi Google gagal atau akun belum memiliki izin admin.',
     },
     mascotFallbackRole: 'Petugas PMIK Care-Toon',
   },

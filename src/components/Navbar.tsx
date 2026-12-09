@@ -1,12 +1,15 @@
 import { useState } from 'react';
 import { motion, useScroll, useSpring } from 'motion/react';
-import { Menu, X } from 'lucide-react';
+import { LogOut, Menu, X } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
+import { useUserSession } from '../context/UserSessionContext';
 import { LanguageSwitcher } from './LanguageSwitcher';
+import { UserProfileMenu } from './UserProfileMenu';
 
 export function Navbar() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const { t } = useLanguage();
+  const { visitor, logoutVisitor } = useUserSession();
   const { scrollYProgress } = useScroll();
   const scaleX = useSpring(scrollYProgress, {
     stiffness: 180,
@@ -53,8 +56,10 @@ export function Navbar() {
           ))}
         </nav>
 
-        {/* Zone 3: Single Primary Action + Mobile Menu Trigger */}
-        <div className="flex items-center gap-3 shrink-0">
+        {/* Zone 3: Circular User Avatar + Primary Action + Mobile Menu Trigger */}
+        <div className="flex items-center gap-2.5 shrink-0">
+          <UserProfileMenu />
+
           <a
             href="#contact"
             className="hidden sm:inline-flex items-center justify-center px-4 py-2 text-sm font-bold rounded-xl bg-[#2F5FB3] text-white hover:bg-[#1F3A70] transition-colors whitespace-nowrap shrink-0 shadow-sm"
@@ -68,7 +73,7 @@ export function Navbar() {
             aria-expanded={mobileOpen}
             aria-controls="mobile-nav-menu"
             aria-label={mobileOpen ? t.nav.closeMenu : t.nav.openMenu}
-            className="lg:hidden inline-flex items-center justify-center h-11 w-11 rounded-xl text-[#1F3A70] hover:bg-[#DCEBFA] transition-colors"
+            className="lg:hidden inline-flex items-center justify-center h-11 w-11 rounded-xl text-[#1F3A70] hover:bg-[#DCEBFA] transition-colors cursor-pointer"
           >
             {mobileOpen ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
           </button>
@@ -109,6 +114,21 @@ export function Navbar() {
           >
             {t.nav.contact}
           </a>
+          {visitor && (
+            <button
+              type="button"
+              onClick={() => {
+                setMobileOpen(false);
+                logoutVisitor();
+              }}
+              className="w-full flex items-center justify-between gap-2 px-4 py-3 rounded-xl text-sm font-bold bg-[#DCEBFA]/70 text-[#1F3A70] hover:bg-[#C6DCF5] transition-colors cursor-pointer"
+            >
+              <span className="truncate text-left">
+                {visitor.name} ({visitor.email})
+              </span>
+              <LogOut className="h-4 w-4 shrink-0 text-[#2F5FB3]" aria-hidden="true" />
+            </button>
+          )}
         </nav>
       )}
     </header>

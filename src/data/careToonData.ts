@@ -816,10 +816,10 @@ const VIDEOS_BY_LANG: Record<Language, EducationalVideo[]> = {
       id: 'vid-admin',
       title: 'Administration Flow: Arrival to Pharmacy',
       category: 'Service Guide',
-      youtubeUrl: '',
+      youtubeUrl: 'https://youtu.be/lMzGjeE2H_c?feature=shared',
       videoUrl: '',
       durationSeconds: 24,
-      durationLabel: '00:24',
+      durationLabel: 'YouTube',
       summary: 'Watch how a typical Puskesmas visit moves smoothly across 7 easy stops.',
       accentColor: '#2F5FB3',
       scenes: [
@@ -848,12 +848,12 @@ const VIDEOS_BY_LANG: Record<Language, EducationalVideo[]> = {
     },
     {
       id: 'vid-jkn',
-      title: 'JKN / BPJS Registration Made Simple',
+      title: 'Identity & JKN Registration Guide',
       category: 'Insurance & ID',
-      youtubeUrl: '',
+      youtubeUrl: 'https://youtu.be/ejWLl_zLBIY?si=CDGZ2KDOzCB0lXwT',
       videoUrl: '',
       durationSeconds: 24,
-      durationLabel: '00:24',
+      durationLabel: 'YouTube',
       summary: 'Everything you need for quick JKN verification at the front counter.',
       accentColor: '#1E7E63',
       scenes: [
@@ -882,13 +882,13 @@ const VIDEOS_BY_LANG: Record<Language, EducationalVideo[]> = {
     },
     {
       id: 'vid-k3',
-      title: 'K3 Safety & Hygiene at Puskesmas',
+      title: 'Patient Safety Ecosystem',
       category: 'Safety (K3)',
-      youtubeUrl: '',
+      youtubeUrl: 'https://youtu.be/ChSQcrin0Sw?si=o_jGU9XaNiyyhi1I',
       videoUrl: '',
       durationSeconds: 24,
-      durationLabel: '00:24',
-      summary: 'Simple safety rules: clean hands, proper masks, yellow bins, and green exit signs.',
+      durationLabel: 'YouTube',
+      summary: 'Explore how safe zones, clean habits, and teamwork create a patient safety ecosystem.',
       accentColor: '#D97706',
       scenes: [
         {
@@ -915,28 +915,62 @@ const VIDEOS_BY_LANG: Record<Language, EducationalVideo[]> = {
       ],
     },
     {
+      id: 'vid-safe-work',
+      title: 'Safe Work Culture for Health Workers',
+      category: 'Safety (K3)',
+      youtubeUrl: 'https://youtu.be/y5V90oI4IHs?si=Umk9c7uJitcrq779',
+      videoUrl: '',
+      durationSeconds: 24,
+      durationLabel: 'YouTube',
+      summary: 'How Puskesmas healthcare teams maintain a safe, supportive work culture every day.',
+      accentColor: '#1E7E63',
+      scenes: [
+        {
+          timeStart: 0,
+          title: 'Protective Gear & Safe Routine',
+          caption:
+            'Staff follow consistent PPE, hygiene, and ergonomic practices across every clinic room.',
+          visualType: 'safety',
+        },
+        {
+          timeStart: 8,
+          title: 'Shared Responsibility at Every Counter',
+          caption:
+            'Clear teamwork prevents workplace incidents and keeps care running smoothly for patients.',
+          visualType: 'desk',
+        },
+        {
+          timeStart: 16,
+          title: 'Safer Staff, Safer Care',
+          caption:
+            'A strong safety culture protects health workers so they can care for families wholeheartedly.',
+          visualType: 'welcome',
+        },
+      ],
+    },
+    {
       id: 'vid-etiquette',
-      title: 'Patient Etiquette & Respectful Care',
-      category: 'Community',
-      youtubeUrl: '',
+      title: 'Puskesmas Service Etiquette',
+      category: 'Service Guide',
+      youtubeUrl: 'https://youtu.be/Lb7whJgbtdY?si=uc9Q1xudClpScvEI',
       videoUrl: '',
       durationSeconds: 21,
-      durationLabel: '00:21',
-      summary: 'How small acts of patience and courtesy make clinic visits calmer for all.',
+      durationLabel: 'YouTube',
+      summary: 'Warm communication, courtesy, and respectful service etiquette inside the clinic.',
       accentColor: '#2F5FB3',
       scenes: [
         {
           timeStart: 0,
-          title: 'Share Priority Seating Thoughtfully',
+          title: 'Warm Greetings & Clear Guidance',
           caption:
-            'Reserve front-row seats for pregnant mothers, older adults, and patients with urgent pain.',
+            'Officers greet every visitor politely and explain each queue step clearly and patiently.',
           visualType: 'etiquette',
         },
         {
           timeStart: 7,
-          title: 'Keep Voices Soft & Phones Silent',
+          title: 'Calm & Respectful Waiting Area',
           caption:
-            'A quiet waiting hall helps nurses call queue numbers clearly without confusion.',
+            'Courteous communication between staff and patients creates a calmer experience for all.',
           visualType: 'etiquette',
         },
         {
@@ -949,35 +983,69 @@ const VIDEOS_BY_LANG: Record<Language, EducationalVideo[]> = {
       ],
     },
     {
-      id: 'vid-faq',
-      title: 'Top Tips & Common Patient FAQs',
-      category: 'Quick Tips',
-      youtubeUrl: '',
+      id: 'vid-dos-donts',
+      title: 'Patient DOs & DON\'Ts',
+      category: 'Community',
+      youtubeUrl: 'https://youtu.be/NEKnFdwSYDM?si=RkmcNPy2tpCpVPRc',
       videoUrl: '',
       durationSeconds: 21,
-      durationLabel: '00:21',
-      summary: 'Answers to the top questions patients ask our PMIK front-desk team every morning.',
+      durationLabel: 'YouTube',
+      summary: 'Quick checklist of helpful habits to follow and mistakes to avoid during your visit.',
+      accentColor: '#D97706',
+      scenes: [
+        {
+          timeStart: 0,
+          title: 'DOs: Prepare ID & Follow Queue',
+          caption:
+            'Bring required documents, sanitize hands, and keep priority seats open for those in need.',
+          visualType: 'ticket',
+        },
+        {
+          timeStart: 7,
+          title: 'DON\'Ts: Crowding & Unsorted Waste',
+          caption:
+            'Avoid crowding exam room doors or tossing used masks into general food waste bins.',
+          visualType: 'safety',
+        },
+        {
+          timeStart: 14,
+          title: 'Smooth Visits Together',
+          caption:
+            'Simple patient habits help queues move faster and keep clinic hallways safe.',
+          visualType: 'welcome',
+        },
+      ],
+    },
+    {
+      id: 'vid-patient-id',
+      title: 'Patient Identification Procedure: Key to Care Safety',
+      category: 'Quick Tips',
+      youtubeUrl: 'https://youtu.be/zmH7Nrvh4uQ?si=AWelbwb-J7LoITzi',
+      videoUrl: '',
+      durationSeconds: 21,
+      durationLabel: 'YouTube',
+      summary: 'Why confirming your full name and date of birth keeps every medical step accurate and safe.',
       accentColor: '#1F3A70',
       scenes: [
         {
           timeStart: 0,
-          title: 'Best Time to Visit?',
+          title: 'Two-Identifier Verification',
           caption:
-            'Morning clinics open early—use Mobile JKN Antrean Online to skip long registration queues.',
-          visualType: 'faq',
+            'Staff confirm your full name and date of birth before registration, exams, labs, and medicine pickup.',
+          visualType: 'desk',
         },
         {
           timeStart: 7,
-          title: 'Visiting Out of Town?',
+          title: 'Matching Records & Prescriptions',
           caption:
-            'Active JKN members can still visit another Puskesmas up to 3 times a month when traveling.',
-          visualType: 'jkn',
+            'Accurate identification ensures test results and prescriptions match the right patient every time.',
+          visualType: 'pharmacy',
         },
         {
           timeStart: 14,
-          title: 'Need a Hospital Referral?',
+          title: 'Zero Mix-Ups, Safer Care',
           caption:
-            'Your Puskesmas doctor issues an electronic referral whenever specialist treatment is needed.',
+            'Answer identity checks clearly at every station to protect your health and safety.',
           visualType: 'doctor',
         },
       ],
@@ -988,10 +1056,10 @@ const VIDEOS_BY_LANG: Record<Language, EducationalVideo[]> = {
       id: 'vid-admin',
       title: 'Alur Administrasi: Dari Datang hingga Apotek',
       category: 'Panduan Layanan',
-      youtubeUrl: '',
+      youtubeUrl: 'https://youtu.be/JXy5yxmZijk?feature=shared',
       videoUrl: '',
       durationSeconds: 24,
-      durationLabel: '00:24',
+      durationLabel: 'YouTube',
       summary: 'Lihat perjalanan kunjungan pasien di Puskesmas melalui 7 tahap yang tertata rapi.',
       accentColor: '#2F5FB3',
       scenes: [
@@ -1020,12 +1088,12 @@ const VIDEOS_BY_LANG: Record<Language, EducationalVideo[]> = {
     },
     {
       id: 'vid-jkn',
-      title: 'Pendaftaran JKN / BPJS Jadi Mudah',
+      title: 'Panduan Pengisian Identitas & Pendaftaran JKN',
       category: 'Jaminan & Identitas',
-      youtubeUrl: '',
+      youtubeUrl: 'https://youtu.be/QI1N1pegk4o?si=xYdcESUaB_Q3wYq-',
       videoUrl: '',
       durationSeconds: 24,
-      durationLabel: '00:24',
+      durationLabel: 'YouTube',
       summary: 'Semua yang perlu kamu siapkan untuk verifikasi cepat peserta JKN di loket depan.',
       accentColor: '#1E7E63',
       scenes: [
@@ -1054,13 +1122,13 @@ const VIDEOS_BY_LANG: Record<Language, EducationalVideo[]> = {
     },
     {
       id: 'vid-k3',
-      title: 'Keselamatan K3 & Kebersihan Puskesmas',
+      title: 'Ekosistem Keselamatan Pasien',
       category: 'Keselamatan (K3)',
-      youtubeUrl: '',
+      youtubeUrl: 'https://youtu.be/CzrebKVvUaA?si=kdkwMsFQL5G14Bla',
       videoUrl: '',
       durationSeconds: 24,
-      durationLabel: '00:24',
-      summary: 'Aturan aman sederhana: tangan bersih, pakai masker, tong kuning, dan rambu keluar hijau.',
+      durationLabel: 'YouTube',
+      summary: 'Kenali bagaimana zona aman, kebiasaan higienis, dan kerja sama menciptakan ekosistem keselamatan pasien.',
       accentColor: '#D97706',
       scenes: [
         {
@@ -1087,28 +1155,62 @@ const VIDEOS_BY_LANG: Record<Language, EducationalVideo[]> = {
       ],
     },
     {
+      id: 'vid-safe-work',
+      title: 'Budaya Kerja Aman Tenaga Kerja Kesehatan',
+      category: 'Keselamatan (K3)',
+      youtubeUrl: 'https://youtu.be/TheAezSaqkQ?si=XdOv29vkcyUz8b8l',
+      videoUrl: '',
+      durationSeconds: 24,
+      durationLabel: 'YouTube',
+      summary: 'Bagaimana tim tenaga kesehatan Puskesmas membangun budaya kerja aman setiap hari.',
+      accentColor: '#1E7E63',
+      scenes: [
+        {
+          timeStart: 0,
+          title: 'APD & Prosedur Kerja Aman',
+          caption:
+            'Tenaga kesehatan menerapkan penggunaan APD, kebersihan tangan, dan ergonomi kerja secara konsisten.',
+          visualType: 'safety',
+        },
+        {
+          timeStart: 8,
+          title: 'Tanggung Jawab Bersama di Setiap Unit',
+          caption:
+            'Kerja sama tim yang baik mencegah insiden kerja dan menjaga pelayanan pasien tetap lancar.',
+          visualType: 'desk',
+        },
+        {
+          timeStart: 16,
+          title: 'Petugas Aman, Pasien Terlindungi',
+          caption:
+            'Budaya kerja aman melindungi tenaga kesehatan agar dapat melayani masyarakat dengan optimal.',
+          visualType: 'welcome',
+        },
+      ],
+    },
+    {
       id: 'vid-etiquette',
-      title: 'Etika Pasien & Budaya Saling Menghargai',
-      category: 'Komunitas',
-      youtubeUrl: '',
+      title: 'Etika Pelayanan Puskesmas',
+      category: 'Panduan Layanan',
+      youtubeUrl: 'https://youtu.be/ieRlr1QRfQg?si=BQ3AsReiyPdcKixG',
       videoUrl: '',
       durationSeconds: 21,
-      durationLabel: '00:21',
-      summary: 'Bagaimana sikap sabar dan saling peduli membuat suasana ruang tunggu lebih nyaman.',
+      durationLabel: 'YouTube',
+      summary: 'Komunikasi ramah, sopan santun, dan etika pelayanan yang menghadirkan kenyamanan bagi pasien.',
       accentColor: '#2F5FB3',
       scenes: [
         {
           timeStart: 0,
-          title: 'Dahulukan Kursi Prioritas',
+          title: 'Sapaan Ramah & Penjelasan Jelas',
           caption:
-            'Berikan kursi baris depan untuk ibu hamil, lansia, dan pasien dengan nyeri berat.',
+            'Petugas menyapa pengunjung dengan hangat serta menjelaskan alur layanan dengan sabar.',
           visualType: 'etiquette',
         },
         {
           timeStart: 7,
-          title: 'Jaga Suara Tenang & Ponsel Senyap',
+          title: 'Suasana Ruang Tunggu Saling Menghargai',
           caption:
-            'Ruang tunggu yang tenang membantu perawat memanggil nomor antrean dengan jelas.',
+            'Komunikasi yang sopan antara petugas dan pasien membuat proses layanan lebih tenang.',
           visualType: 'etiquette',
         },
         {
@@ -1121,35 +1223,69 @@ const VIDEOS_BY_LANG: Record<Language, EducationalVideo[]> = {
       ],
     },
     {
-      id: 'vid-faq',
-      title: 'Tips Cepat & Tanya Jawab Umum Pasien',
-      category: 'Tips Singkat',
-      youtubeUrl: '',
+      id: 'vid-dos-donts',
+      title: "DOs & DON'Ts Pasien",
+      category: 'Komunitas',
+      youtubeUrl: 'https://youtu.be/6cYCPgvMQ8Q?si=G5AQxuFeTrQT9Yr3',
       videoUrl: '',
       durationSeconds: 21,
-      durationLabel: '00:21',
-      summary: 'Jawaban atas pertanyaan yang paling sering diajukan pasien di meja loket PMIK.',
+      durationLabel: 'YouTube',
+      summary: 'Panduan praktis hal yang dianjurkan dan hal yang perlu dihindari pasien selama di Puskesmas.',
+      accentColor: '#D97706',
+      scenes: [
+        {
+          timeStart: 0,
+          title: 'DOs: Siapkan Dokumen & Tertib Antrean',
+          caption:
+            'Bawa identitas wajib, cuci tangan, dan utamakan kursi prioritas bagi yang membutuhkan.',
+          visualType: 'ticket',
+        },
+        {
+          timeStart: 7,
+          title: "DON'Ts: Berkerumun & Salah Buang Limbah",
+          caption:
+            'Hindari berkerumun di depan pintu poli atau membuang masker bekas ke tempat sampah umum.',
+          visualType: 'safety',
+        },
+        {
+          timeStart: 14,
+          title: 'Kunjungan Nyaman Bersama',
+          caption:
+            'Kebiasaan sederhana dari pasien membantu antrean berjalan tertib dan lingkungan tetap aman.',
+          visualType: 'welcome',
+        },
+      ],
+    },
+    {
+      id: 'vid-patient-id',
+      title: 'Prosedur Identifikasi Pasien: Kunci Keselamatan Layanan',
+      category: 'Tips Singkat',
+      youtubeUrl: 'https://youtu.be/Fvec4RocZG8?si=A499htFU2OZKobre',
+      videoUrl: '',
+      durationSeconds: 21,
+      durationLabel: 'YouTube',
+      summary: 'Mengapa verifikasi nama lengkap dan tanggal lahir menjadi kunci ketepatan dan keselamatan layanan.',
       accentColor: '#1F3A70',
       scenes: [
         {
           timeStart: 0,
-          title: 'Kapan Waktu Terbaik Berkunjung?',
+          title: 'Verifikasi Dua Identitas Pasien',
           caption:
-            'Poli pagi buka sejak awal—gunakan Antrean Online Mobile JKN agar tidak antre lama di loket.',
-          visualType: 'faq',
+            'Petugas memastikan nama lengkap dan tanggal lahir sebelum pendaftaran, pemeriksaan, lab, dan penyerahan obat.',
+          visualType: 'desk',
         },
         {
           timeStart: 7,
-          title: 'Sedang Berada di Luar Kota?',
+          title: 'Ketepatan Rekam Medis & Resep',
           caption:
-            'Peserta JKN aktif tetap bisa berobat di Puskesmas luar domisili hingga 3 kali sebulan.',
-          visualType: 'jkn',
+            'Identifikasi yang tepat menjamin hasil pemeriksaan dan obat sesuai dengan pasien yang benar.',
+          visualType: 'pharmacy',
         },
         {
           timeStart: 14,
-          title: 'Butuh Rujukan Rumah Sakit?',
+          title: 'Cegah Salah Identifikasi',
           caption:
-            'Dokter Puskesmas menerbitkan rujukan elektronik apabila pemeriksaan lanjutan dibutuhkan.',
+            'Jawab konfirmasi identitas dengan jelas di setiap loket demi keselamatan layanan kesehatanmu.',
           visualType: 'doctor',
         },
       ],
